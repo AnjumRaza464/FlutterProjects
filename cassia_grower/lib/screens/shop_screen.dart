@@ -26,6 +26,7 @@ class ShopScreen extends StatefulWidget {
     this.repository,
     this.embedded = false,
     this.cropRequest,
+    this.brandRequest,
   });
 
   /// Replaceable in tests; defaults to Firestore.
@@ -38,6 +39,11 @@ class ShopScreen extends StatefulWidget {
   /// Lets another screen (Home's "Shop by Crop") ask for one crop to be
   /// shown, by setting its crop key. The Shop shows that crop's group.
   final ValueNotifier<String?>? cropRequest;
+
+  /// Lets Home's "Our brands" cards ask for one brand to be shown, by setting
+  /// its name ("Cassia" / "Malapine"). The Shop puts it in the search box, so
+  /// only that brand's varieties are listed.
+  final ValueNotifier<String?>? brandRequest;
 
   @override
   State<ShopScreen> createState() => _ShopScreenState();
@@ -62,8 +68,11 @@ class _ShopScreenState extends State<ShopScreen> {
   void initState() {
     super.initState();
     widget.cropRequest?.addListener(_onCropRequest);
+    widget.brandRequest?.addListener(_onBrandRequest);
     final crop = widget.cropRequest?.value;
     if (crop != null) _group = CropGroup.ofCrop(crop);
+    final brand = widget.brandRequest?.value;
+    if (brand != null) _search.text = brand;
   }
 
   /// Home asked for a crop: show its group, on a clean search.
@@ -74,9 +83,22 @@ class _ShopScreenState extends State<ShopScreen> {
     setState(() => _group = CropGroup.ofCrop(crop));
   }
 
+  /// Home asked for a brand: search for it, across every crop. The brand name
+  /// is part of each variety's searchable text, so the list narrows to that
+  /// brand (and the typed-in name stays visible for the farmer).
+  void _onBrandRequest() {
+    final brand = widget.brandRequest?.value;
+    if (brand == null) return;
+    setState(() {
+      _group = null;
+      _search.text = brand;
+    });
+  }
+
   @override
   void dispose() {
     widget.cropRequest?.removeListener(_onCropRequest);
+    widget.brandRequest?.removeListener(_onBrandRequest);
     _search.dispose();
     super.dispose();
   }

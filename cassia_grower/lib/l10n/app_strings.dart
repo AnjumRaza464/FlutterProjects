@@ -6,6 +6,14 @@ import '../state/app_settings.dart';
 /// full [question] that is asked when the chip is tapped.
 typedef AskSuggestion = ({String label, String question});
 
+/// One numbered clause of the Privacy Policy or Terms: its [title] and the
+/// paragraph(s) of [body] beneath it.
+typedef LegalSection = ({String title, String body});
+
+/// A highlight pill at the top of a legal page: a short reassuring [label]
+/// with its [emoji].
+typedef LegalChip = ({String emoji, String label});
+
 /// Every piece of text the farmer app shows, in all six languages.
 ///
 /// Each string is written once with its languages side by side, so a
@@ -355,6 +363,454 @@ class AppStrings {
       'Grow with confidence. Grow with Cassia Seed.',
       'اعتماد کے ساتھ اگائیں۔ کیسیا سیڈ کے ساتھ اگائیں۔');
   String get aboutVisitWebsite => _t('Visit our website', 'ہماری ویب سائٹ دیکھیں');
+
+  // ------------------------------------------- privacy policy & terms
+  // The footer links and the sliding legal sheet they open. English and Urdu
+  // are given in full; the regional languages fall back to the Urdu wording,
+  // as the About screen does. The full legal name shown in the header is a
+  // company name, so it is not translated.
+  String get privacyPolicy => _t('Privacy Policy', 'رازداری کی پالیسی',
+      sd: 'رازداري پاليسي',
+      pa: 'پرائیویسی پالیسی',
+      ps: 'د محرمیت پالیسي',
+      bal: 'رازداری ئے پالیسی');
+  String get termsConditions => _t('Terms & Conditions', 'شرائط و ضوابط',
+      sd: 'شرطون ۽ ضابطا',
+      pa: 'شرطاں تے ضابطے',
+      ps: 'شرایط او قواعد',
+      bal: 'شرطان ءُ ضابطہ');
+  String get privacyTab => _t('Privacy', 'رازداری',
+      sd: 'رازداري', pa: 'پرائیویسی', ps: 'محرمیت', bal: 'رازداری');
+  String get termsTab => _t('Terms', 'شرائط',
+      sd: 'شرطون', pa: 'شرطاں', ps: 'شرایط', bal: 'شرطان');
+  String get legalUpdated =>
+      _t('Last updated: November 2026', 'آخری تازہ کاری: نومبر 2026');
+  String get legalQuestionsTitle => _t('Questions?', 'سوالات؟',
+      sd: 'سوال آهن؟', pa: 'سوال نیں؟', ps: 'پوښتنې؟', bal: 'سوال انت؟');
+  String get legalQuestionsBody => _t(
+      'Open Support & About in the app or visit our head office in Hyderabad, '
+          'Sindh.',
+      'ایپ میں "مدد اور تعارف" کھولیں یا ہمارے مرکزی دفتر، حیدرآباد، سندھ تشریف '
+          'لائیں۔');
+
+  /// The reassuring highlight pills across the top of the Privacy page.
+  List<LegalChip> get privacyChips => [
+        (
+          emoji: '🚫',
+          label: _t('We never sell your data', 'ہم آپ کا ڈیٹا کبھی نہیں بیچتے')
+        ),
+        (
+          emoji: '📷',
+          label: _t('Photos used only for diagnosis',
+              'تصاویر صرف تشخیص کے لیے استعمال ہوتی ہیں')
+        ),
+        (
+          emoji: '🗑️',
+          label:
+              _t('Delete your account anytime', 'اکاؤنٹ کبھی بھی حذف کریں')
+        ),
+      ];
+
+  /// The reassuring highlight pills across the top of the Terms page.
+  List<LegalChip> get termsChips => [
+        (emoji: '✅', label: _t('Simple and fair', 'سادہ اور منصفانہ')),
+        (
+          emoji: '🌱',
+          label: _t('Orders confirmed by our team',
+              'آرڈر کی تصدیق ہماری ٹیم کرتی ہے')
+        ),
+        (
+          emoji: '🤖',
+          label: _t('AI advice is a guide', 'اے آئی مشورہ ایک رہنمائی ہے')
+        ),
+      ];
+
+  /// The thirteen clauses of the Privacy Policy, in order.
+  List<LegalSection> get privacySections => [
+        (
+          title: _t('Who we are', 'ہم کون ہیں'),
+          body: _t(
+            'Cassia Seed (Private) Limited is legally and officially registered '
+                'as an importer and local seed producer with the Federal Seed '
+                'Certification and Registration Department (FSC&RD), Pakistan. '
+                'We are a leading seed company specializing in research, trade '
+                'and marketing of high quality hybrid and open-pollinated seeds.'
+                '\n\nHead office: Office F-201 & 202, 2nd Floor, '
+                'Gulshan-e-Zealpak Cooperative Housing Society, Site Area, '
+                'Hyderabad, Sindh, Pakistan.'
+                '\n\nThis policy explains how the Grow with Cassia app handles '
+                'your information.',
+            'کیسیا سیڈ (پرائیویٹ) لمیٹڈ، فیڈرل سیڈ سرٹیفیکیشن اینڈ رجسٹریشن '
+                'ڈیپارٹمنٹ (FSC&RD)، پاکستان میں بطور درآمد کنندہ اور مقامی بیج '
+                'پیدا کنندہ قانونی اور باقاعدہ طور پر رجسٹرڈ ہے۔ ہم ایک نمایاں '
+                'سیڈ کمپنی ہیں جو اعلیٰ معیار کے ہائبرڈ اور اوپن پولینیٹڈ بیجوں '
+                'کی تحقیق، تجارت اور مارکیٹنگ میں مہارت رکھتی ہے۔'
+                '\n\nمرکزی دفتر: آفس F-201 اور 202، دوسری منزل، گلشنِ زیلپاک '
+                'کوآپریٹو ہاؤسنگ سوسائٹی، سائٹ ایریا، حیدرآباد، سندھ، پاکستان۔'
+                '\n\nیہ پالیسی بتاتی ہے کہ Grow with Cassia ایپ آپ کی معلومات '
+                'کو کیسے استعمال کرتی ہے۔',
+          ),
+        ),
+        (
+          title: _t('Why choose us', 'ہمیں کیوں چنیں'),
+          body: _t(
+            'Our vision is to be the preferred partner in agriculture, driving '
+                'growth through innovation, sustainability and excellence, '
+                'while creating enduring value for farmers and communities.'
+                '\n\nOur main goal is to empower farmers with advanced, '
+                'reliable and high performing seed varieties that ensure better '
+                'yield, improved quality and sustainable farming. Explore our '
+                'wide range of hybrid and open-pollinated vegetable seeds, as '
+                'well as local seeds such as "cotton, wheat and rice", and '
+                'experience excellence in agriculture.',
+            'ہمارا وژن زراعت میں سب سے پسندیدہ ساتھی بننا ہے — جدت، پائیداری '
+                'اور بہترین معیار کے ذریعے ترقی کو آگے بڑھانا، اور کسانوں اور '
+                'برادریوں کے لیے دیرپا قدر پیدا کرنا۔'
+                '\n\nہمارا بنیادی مقصد کسانوں کو جدید، قابلِ بھروسہ اور بہترین '
+                'کارکردگی والی بیجوں کی اقسام فراہم کرنا ہے جو زیادہ پیداوار، '
+                'بہتر معیار اور پائیدار کاشتکاری یقینی بنائیں۔ ہمارے ہائبرڈ اور '
+                'اوپن پولینیٹڈ سبزیوں کے بیجوں کی وسیع رینج کے ساتھ ساتھ مقامی '
+                'بیج جیسے "کپاس، گندم اور چاول" دیکھیں، اور زراعت میں بہترین '
+                'معیار کا تجربہ کریں۔',
+          ),
+        ),
+        (
+          title: _t('What we collect', 'ہم کیا جمع کرتے ہیں'),
+          body: _t(
+            'Farmers: name, mobile number, secret number (PIN), village, '
+                'district, land size and crops. Orders: name, phone, delivery '
+                'address, notes and items. Farm records and activities you add. '
+                'Crop Doctor: photos and details you submit and the diagnosis. '
+                'Ask Cassia: your questions. Dealers: business and owner name, '
+                'phone, WhatsApp, city, address, years in business, crops '
+                'handled, and balances, purchases and awards entered by the '
+                'company. Complaints and feedback you send.',
+            'کسان: نام، موبائل نمبر، خفیہ نمبر (پِن)، گاؤں، ضلع، زمین کا رقبہ '
+                'اور فصلیں۔ آرڈر: نام، فون، ترسیل کا پتہ، نوٹس اور اشیاء۔ فارم '
+                'کے ریکارڈ اور سرگرمیاں جو آپ شامل کرتے ہیں۔ کراپ ڈاکٹر: آپ کی '
+                'جمع کرائی گئی تصاویر و تفصیلات اور تشخیص۔ آسک کیسیا: آپ کے '
+                'سوالات۔ ڈیلرز: کاروبار اور مالک کا نام، فون، واٹس ایپ، شہر، '
+                'پتہ، کاروبار کے سال، سنبھالی جانے والی فصلیں، اور کمپنی کی درج '
+                'کردہ بیلنس، خریداری اور انعامات۔ آپ کی بھیجی گئی شکایات اور '
+                'رائے۔',
+          ),
+        ),
+        (
+          title: _t('How we use it', 'ہم اسے کیسے استعمال کرتے ہیں'),
+          body: _t(
+            'To create and protect your account, process and confirm orders, '
+                'give AI diagnosis and answers, show dealers, weather and the '
+                'season guide, send order updates, give support, improve the '
+                'app, prevent misuse and meet legal duties.',
+            'آپ کا اکاؤنٹ بنانے اور محفوظ رکھنے، آرڈرز پر عمل کرنے اور تصدیق '
+                'کرنے، اے آئی تشخیص اور جوابات دینے، ڈیلرز، موسم اور سیزن گائیڈ '
+                'دکھانے، آرڈر کی تازہ کاری بھیجنے، معاونت فراہم کرنے، ایپ کو '
+                'بہتر بنانے، غلط استعمال روکنے اور قانونی ذمہ داریاں پوری کرنے '
+                'کے لیے۔',
+          ),
+        ),
+        (
+          title: _t('AI features', 'اے آئی خصوصیات'),
+          body: _t(
+            'Photos and text from Crop Doctor and Ask Cassia are sent securely '
+                'to an AI service to prepare a reply. Please send crop photos '
+                'only, without faces, ID cards or other personal documents. The '
+                'reply is automated guidance, not a lab test.',
+            'کراپ ڈاکٹر اور آسک کیسیا کی تصاویر اور متن جواب تیار کرنے کے لیے '
+                'محفوظ طریقے سے ایک اے آئی سروس کو بھیجے جاتے ہیں۔ براہِ کرم صرف '
+                'فصل کی تصاویر بھیجیں، چہرے، شناختی کارڈ یا دیگر ذاتی دستاویزات '
+                'کے بغیر۔ جواب خودکار رہنمائی ہے، لیبارٹری ٹیسٹ نہیں۔',
+          ),
+        ),
+        (
+          title: _t('Sharing', 'معلومات کا اشتراک'),
+          body: _t(
+            'We do not sell your personal information. We share it only with '
+                'service providers that host our app, database and AI (under '
+                'confidentiality), with our staff or accountant who handle your '
+                'order or dealer account, and with authorities when the law '
+                'requires. Orders and complaints you send through WhatsApp are '
+                'handled by WhatsApp under its own policy.',
+            'ہم آپ کی ذاتی معلومات نہیں بیچتے۔ ہم انہیں صرف ان سروس فراہم '
+                'کنندگان کے ساتھ شیئر کرتے ہیں جو ہماری ایپ، ڈیٹابیس اور اے آئی '
+                'کی میزبانی کرتے ہیں (رازداری کے تحت)، اپنے عملے یا اکاؤنٹنٹ کے '
+                'ساتھ جو آپ کا آرڈر یا ڈیلر اکاؤنٹ سنبھالتے ہیں، اور حکام کے '
+                'ساتھ جب قانون تقاضا کرے۔ واٹس ایپ کے ذریعے بھیجے گئے آرڈر اور '
+                'شکایات واٹس ایپ اپنی پالیسی کے تحت سنبھالتا ہے۔',
+          ),
+        ),
+        (
+          title: _t('On your device', 'آپ کے آلے پر'),
+          body: _t(
+            "Your language, theme, saved products and chosen weather district "
+                "are stored on your phone. Weather uses the district name you "
+                "choose. The Listen button uses your phone's own text-to-speech, "
+                "and voice typing uses your keyboard microphone; we do not "
+                "record your voice. We do not track your exact location.",
+            'آپ کی زبان، تھیم، محفوظ کردہ مصنوعات اور منتخب کردہ موسمی ضلع آپ '
+                'کے فون پر محفوظ ہوتے ہیں۔ موسم کے لیے وہی ضلع استعمال ہوتا ہے '
+                'جو آپ منتخب کرتے ہیں۔ "سنیں" بٹن آپ کے فون کی اپنی '
+                'ٹیکسٹ-ٹو-اسپیچ استعمال کرتا ہے، اور صوتی ٹائپنگ آپ کے کی بورڈ '
+                'کا مائیکروفون؛ ہم آپ کی آواز ریکارڈ نہیں کرتے۔ ہم آپ کے درست '
+                'مقام کا پتہ نہیں لگاتے۔',
+          ),
+        ),
+        (
+          title: _t('Security', 'سیکیورٹی'),
+          body: _t(
+            'Your account is protected by your PIN, data travels over encrypted '
+                'connections and access is limited by role. No system is 100% '
+                'secure, so keep your PIN private. Cassia staff will never ask '
+                'you for your PIN.',
+            'آپ کا اکاؤنٹ آپ کے پِن سے محفوظ ہے، ڈیٹا خفیہ کردہ (encrypted) '
+                'کنکشن پر سفر کرتا ہے اور رسائی کردار کے مطابق محدود ہے۔ کوئی '
+                'بھی نظام 100% محفوظ نہیں، اس لیے اپنا پِن نجی رکھیں۔ کیسیا کا '
+                'عملہ آپ سے کبھی آپ کا پِن نہیں پوچھے گا۔',
+          ),
+        ),
+        (
+          title: _t('Keeping and deleting data', 'ڈیٹا رکھنا اور حذف کرنا'),
+          body: _t(
+            'We keep your data while your account is active and as needed for '
+                'orders, records and legal requirements. You can delete your '
+                'account from My Profile. Some order or invoice records may be '
+                'kept where the law requires.',
+            'ہم آپ کا ڈیٹا اس وقت تک رکھتے ہیں جب تک آپ کا اکاؤنٹ فعال ہے اور '
+                'آرڈرز، ریکارڈ اور قانونی تقاضوں کے لیے ضروری ہو۔ آپ "میری '
+                'پروفائل" سے اپنا اکاؤنٹ حذف کر سکتے ہیں۔ کچھ آرڈر یا انوائس '
+                'ریکارڈ وہاں رکھے جا سکتے ہیں جہاں قانون تقاضا کرے۔',
+          ),
+        ),
+        (
+          title: _t('Your choices', 'آپ کے اختیارات'),
+          body: _t(
+            'You can view and update your details in My Profile, ask us to '
+                'correct or delete data through Support, and switch off '
+                'notifications on your phone.',
+            'آپ "میری پروفائل" میں اپنی تفصیلات دیکھ اور تازہ کر سکتے ہیں، '
+                '"معاونت" کے ذریعے ہم سے ڈیٹا درست یا حذف کرنے کا کہہ سکتے ہیں، '
+                'اور اپنے فون پر اطلاعات بند کر سکتے ہیں۔',
+          ),
+        ),
+        (
+          title: _t('Children', 'بچے'),
+          body: _t(
+            'The app is meant for adults. Anyone under 18 should use it with a '
+                'parent or guardian.',
+            'یہ ایپ بالغوں کے لیے ہے۔ 18 سال سے کم عمر کوئی بھی شخص اسے والدین '
+                'یا سرپرست کے ساتھ استعمال کرے۔',
+          ),
+        ),
+        (
+          title: _t('Changes', 'تبدیلیاں'),
+          body: _t(
+            'We may update this policy. The date at the top shows the latest '
+                'version. Continuing to use the app means you accept the '
+                'update.',
+            'ہم اس پالیسی کو تازہ کر سکتے ہیں۔ اوپر دی گئی تاریخ تازہ ترین '
+                'نسخہ ظاہر کرتی ہے۔ ایپ کا استعمال جاری رکھنے کا مطلب ہے کہ آپ '
+                'تبدیلی قبول کرتے ہیں۔',
+          ),
+        ),
+        (
+          title: _t('Contact', 'رابطہ'),
+          body: _t(
+            'Open Support & About in the app, or visit our head office in '
+                'Hyderabad, Sindh.',
+            'ایپ میں "مدد اور تعارف" کھولیں، یا ہمارے مرکزی دفتر، حیدرآباد، '
+                'سندھ تشریف لائیں۔',
+          ),
+        ),
+      ];
+
+  /// The fifteen clauses of the Terms & Conditions, in order.
+  List<LegalSection> get termsSections => [
+        (
+          title: _t('Acceptance', 'قبولیت'),
+          body: _t(
+            'By creating an account or using Grow with Cassia you agree to '
+                'these Terms and our Privacy Policy. If you do not agree, please '
+                'do not use the app.',
+            'اکاؤنٹ بنا کر یا Grow with Cassia استعمال کر کے آپ ان شرائط اور '
+                'ہماری رازداری کی پالیسی سے اتفاق کرتے ہیں۔ اگر آپ متفق نہیں ہیں '
+                'تو براہِ کرم ایپ استعمال نہ کریں۔',
+          ),
+        ),
+        (
+          title: _t('Eligibility and account', 'اہلیت اور اکاؤنٹ'),
+          body: _t(
+            'You must be 18 or older, or use the app with a parent or guardian. '
+                'Give correct information, keep your PIN secret and tell us if '
+                'you think someone else is using your account. You are '
+                'responsible for activity under your account. We may suspend '
+                'accounts that break these Terms.',
+            'آپ کی عمر 18 سال یا زیادہ ہونی چاہیے، یا ایپ کو والدین یا سرپرست '
+                'کے ساتھ استعمال کریں۔ درست معلومات دیں، اپنا پِن خفیہ رکھیں اور '
+                'اگر آپ کو لگے کہ کوئی اور آپ کا اکاؤنٹ استعمال کر رہا ہے تو '
+                'ہمیں بتائیں۔ آپ کے اکاؤنٹ کے تحت ہونے والی سرگرمی کے آپ ذمہ دار '
+                'ہیں۔ ہم ان اکاؤنٹس کو معطل کر سکتے ہیں جو ان شرائط کی خلاف ورزی '
+                'کریں۔',
+          ),
+        ),
+        (
+          title: _t('Seeds and orders', 'بیج اور آرڈر'),
+          body: _t(
+            'Information about seed packs, features and performance is general '
+                'guidance based on trials; results vary with soil, weather, '
+                'water and farm practice. An order in the app is a request and '
+                'is final only after our team confirms price, availability and '
+                'delivery with you. Prices and stock can change. Payment and '
+                'delivery terms are agreed with Cassia.',
+            'بیج کے پیکٹ، خصوصیات اور کارکردگی کے بارے میں معلومات آزمائشوں پر '
+                'مبنی عمومی رہنمائی ہیں؛ نتائج مٹی، موسم، پانی اور کاشتکاری کے '
+                'طریقے کے مطابق مختلف ہوتے ہیں۔ ایپ میں آرڈر ایک درخواست ہے اور '
+                'صرف اُس وقت حتمی ہوتا ہے جب ہماری ٹیم آپ کے ساتھ قیمت، دستیابی '
+                'اور ترسیل کی تصدیق کر لے۔ قیمتیں اور اسٹاک تبدیل ہو سکتے ہیں۔ '
+                'ادائیگی اور ترسیل کی شرائط کیسیا کے ساتھ طے ہوتی ہیں۔',
+          ),
+        ),
+        (
+          title: _t('Crop Doctor and Ask Cassia', 'کراپ ڈاکٹر اور آسک کیسیا'),
+          body: _t(
+            'These tools give AI-generated guidance, not a lab test or '
+                'professional advice. Before spraying any chemical, confirm with '
+                'a local agriculture expert or dealer, read the label and follow '
+                'safety rules. Cassia is not responsible for decisions or crop '
+                'losses based only on AI advice.',
+            'یہ اوزار اے آئی سے تیار کردہ رہنمائی دیتے ہیں، کوئی لیبارٹری ٹیسٹ '
+                'یا پیشہ ورانہ مشورہ نہیں۔ کوئی بھی کیمیکل چھڑکنے سے پہلے مقامی '
+                'زرعی ماہر یا ڈیلر سے تصدیق کریں، لیبل پڑھیں اور حفاظتی اصولوں پر '
+                'عمل کریں۔ صرف اے آئی مشورے پر مبنی فیصلوں یا فصل کے نقصان کی '
+                'کیسیا ذمہ دار نہیں۔',
+          ),
+        ),
+        (
+          title: _t('Weather and Season Guide', 'موسم اور سیزن گائیڈ'),
+          body: _t(
+            'Weather, sowing windows and area guides are approximate and may '
+                'differ in your field. Use them together with local experience '
+                'and advice.',
+            'موسم، بوائی کے اوقات اور علاقائی رہنمائی تخمینی ہیں اور آپ کے کھیت '
+                'میں مختلف ہو سکتے ہیں۔ انہیں مقامی تجربے اور مشورے کے ساتھ '
+                'استعمال کریں۔',
+          ),
+        ),
+        (
+          title: _t('Dealership program', 'ڈیلرشپ پروگرام'),
+          body: _t(
+            'Dealer applications are reviewed by Cassia and approval is at our '
+                'discretion. Tiers, awards and perks may change. Balances and '
+                'purchases shown in the app are as last updated by the Cassia '
+                'accountant; "Not updated yet" means no figure has been '
+                'entered. Official ledgers and invoices always prevail. We may '
+                'suspend a dealer account for misuse.',
+            'ڈیلر کی درخواستوں کا جائزہ کیسیا لیتی ہے اور منظوری ہماری صوابدید '
+                'پر ہے۔ درجے، انعامات اور مراعات تبدیل ہو سکتے ہیں۔ ایپ میں '
+                'دکھائے گئے بیلنس اور خریداری وہی ہیں جو کیسیا اکاؤنٹنٹ نے آخری '
+                'بار تازہ کیے؛ "ابھی تازہ نہیں کیا گیا" کا مطلب ہے کہ کوئی رقم '
+                'درج نہیں کی گئی۔ سرکاری کھاتے اور انوائس ہمیشہ مقدم ہیں۔ ہم '
+                'غلط استعمال پر ڈیلر اکاؤنٹ معطل کر سکتے ہیں۔',
+          ),
+        ),
+        (
+          title: _t('Acceptable use', 'قابلِ قبول استعمال'),
+          body: _t(
+            'Do not give false information, copy or scrape the app, try to '
+                'break into it, upload harmful or unlawful content, pretend to '
+                'be someone else, or misuse support and WhatsApp channels.',
+            'غلط معلومات نہ دیں، ایپ کو کاپی یا اسکریپ نہ کریں، اس میں گھسنے کی '
+                'کوشش نہ کریں، نقصان دہ یا غیر قانونی مواد اپ لوڈ نہ کریں، کسی '
+                'اور کا روپ نہ دھاریں، اور معاونت و واٹس ایپ چینلز کا غلط '
+                'استعمال نہ کریں۔',
+          ),
+        ),
+        (
+          title: _t('Our property', 'ہماری ملکیت'),
+          body: _t(
+            'The Cassia Seed and Malapine Seeds names, logos, content and the '
+                'app belong to Cassia Seed (Private) Limited. You may use the '
+                'app for personal, lawful purposes only.',
+            'کیسیا سیڈ اور مالاپائن سیڈز کے نام، لوگو، مواد اور یہ ایپ کیسیا '
+                'سیڈ (پرائیویٹ) لمیٹڈ کی ملکیت ہیں۔ آپ ایپ کو صرف ذاتی، قانونی '
+                'مقاصد کے لیے استعمال کر سکتے ہیں۔',
+          ),
+        ),
+        (
+          title: _t('Complaints and feedback', 'شکایات اور رائے'),
+          body: _t(
+            'Send complaints from Support & About. For seed problems please '
+                'include the lot number and clear photos so we can look into it '
+                'fairly.',
+            'شکایات "مدد اور تعارف" سے بھیجیں۔ بیج کے مسائل کے لیے براہِ کرم '
+                'لاٹ نمبر اور واضح تصاویر شامل کریں تاکہ ہم منصفانہ طور پر جائزہ '
+                'لے سکیں۔',
+          ),
+        ),
+        (
+          title: _t('Availability and third parties', 'دستیابی اور فریقِ ثالث'),
+          body: _t(
+            'The app may be unavailable from time to time and depends on '
+                'services such as hosting, WhatsApp and weather providers that '
+                'we do not control.',
+            'ایپ وقتاً فوقتاً دستیاب نہیں ہو سکتی اور ہوسٹنگ، واٹس ایپ اور '
+                'موسم فراہم کنندگان جیسی خدمات پر منحصر ہے جن پر ہمارا کنٹرول '
+                'نہیں۔',
+          ),
+        ),
+        (
+          title: _t('Limits of liability', 'ذمہ داری کی حدود'),
+          body: _t(
+            'As far as the law allows, Cassia is not liable for indirect or '
+                'consequential loss, and our total liability for any claim is '
+                'limited to the price paid for the pack concerned. Nothing here '
+                'removes rights that cannot be excluded by law.',
+            'جہاں تک قانون اجازت دے، کیسیا بالواسطہ یا نتیجتاً پیدا ہونے والے '
+                'نقصان کی ذمہ دار نہیں، اور کسی بھی دعوے کے لیے ہماری کل ذمہ '
+                'داری متعلقہ پیکٹ کی ادا کردہ قیمت تک محدود ہے۔ یہاں کوئی بات ان '
+                'حقوق کو ختم نہیں کرتی جو قانون کے تحت خارج نہیں کیے جا سکتے۔',
+          ),
+        ),
+        (
+          title: _t('Ending use', 'استعمال ختم کرنا'),
+          body: _t(
+            'You may stop using the app and delete your account in My Profile '
+                'at any time. We may end access if these Terms are broken.',
+            'آپ کسی بھی وقت ایپ کا استعمال بند کر سکتے ہیں اور "میری پروفائل" '
+                'میں اپنا اکاؤنٹ حذف کر سکتے ہیں۔ ان شرائط کی خلاف ورزی پر ہم '
+                'رسائی ختم کر سکتے ہیں۔',
+          ),
+        ),
+        (
+          title: _t('Changes', 'تبدیلیاں'),
+          body: _t(
+            'We may update these Terms. Continuing to use the app after an '
+                'update means you accept it.',
+            'ہم ان شرائط کو تازہ کر سکتے ہیں۔ تازہ کاری کے بعد ایپ کا استعمال '
+                'جاری رکھنے کا مطلب ہے کہ آپ انہیں قبول کرتے ہیں۔',
+          ),
+        ),
+        (
+          title: _t('Governing law', 'نافذالعمل قانون'),
+          body: _t(
+            'These Terms follow the laws of Pakistan, and the courts of '
+                'Hyderabad, Sindh have jurisdiction.',
+            'یہ شرائط پاکستان کے قوانین کے تابع ہیں، اور حیدرآباد، سندھ کی '
+                'عدالتوں کو دائرہ اختیار حاصل ہے۔',
+          ),
+        ),
+        (
+          title: _t('Contact', 'رابطہ'),
+          body: _t(
+            'Open Support & About in the app, or visit our head office: Office '
+                'F-201 & 202, 2nd Floor, Gulshan-e-Zealpak Cooperative Housing '
+                'Society, Site Area, Hyderabad, Sindh.',
+            'ایپ میں "مدد اور تعارف" کھولیں، یا ہمارے مرکزی دفتر تشریف لائیں: '
+                'آفس F-201 اور 202، دوسری منزل، گلشنِ زیلپاک کوآپریٹو ہاؤسنگ '
+                'سوسائٹی، سائٹ ایریا، حیدرآباد، سندھ۔',
+          ),
+        ),
+      ];
+
   String get shopByCrop => _t('Shop by Crop', 'فصل کے حساب سے',
       sd: 'فصل جي لحاظ کان',
       pa: 'فصل دے حساب نال',
@@ -831,6 +1287,122 @@ class AppStrings {
       bal: 'هنوں گوات ءُ گوارش کم اِنت۔ بله هم سپرے ئے پیسر مقامی طور ءَ تصدیق '
           'کن اِت۔');
 
+  // -------------------------------------------------------- season guide
+  String get whatToGrowNow => _t('What to grow now', 'ابھی کیا اُگائیں',
+      sd: 'هاڻي ڇا پوکيو',
+      pa: 'ہُنے کیہ اُگاؤ',
+      ps: 'اوس څه وکرئ',
+      bal: 'هنوں چے کشت کن اِت');
+  String get whatToGrowNowBody => _t(
+      'Crops for your area and season', 'آپ کے علاقے اور موسم کی فصلیں',
+      sd: 'اوهان جي علائقي ۽ موسم جون فصلون',
+      pa: 'تہاڈے علاقے تے موسم دیاں فصلاں',
+      ps: 'ستاسو د سیمې او موسم فصلونه',
+      bal: 'تئی علاقہ ءُ موسم ئے فصل');
+  String get openLabel => _t('Open', 'کھولیں',
+      sd: 'کوليو', pa: 'کھولو', ps: 'پرانیستل', bal: 'پچ کن اِت');
+  String get seasonGuide => _t('Season Guide', 'موسمی رہنمائی',
+      sd: 'موسمي رهنمائي',
+      pa: 'موسمی رہنمائی',
+      ps: 'د موسم لارښود',
+      bal: 'موسمی رہنمائی');
+  String get seasonGuideSubtitle => _t(
+      'Choose your area to see what you can sow now.',
+      'جو کچھ آپ ابھی بو سکتے ہیں دیکھنے کے لیے اپنا علاقہ چُنیں۔',
+      sd: 'جيڪو توهان هاڻي پوکي سگهو ٿا اهو ڏسڻ لاءِ پنهنجو علائقو چونڊيو.',
+      pa: 'جو کجھ تُسی ہُنے بیج سکدے او، ویکھن لئی اپنا علاقہ چُنو۔',
+      ps: 'د دې لیدو لپاره چې اوس څه کرلی شئ، خپله سیمه وټاکئ.',
+      bal: 'ہنوں چے شُت کنگ بہ کن اے، آ گندگ ئے واستہ وتی علاقہ ءَ چار اِت۔');
+  String get seasonGuideSearchHint => _t(
+      'Type your district (e.g. Multan)', 'اپنا ضلع لکھیں (مثلاً ملتان)',
+      sd: 'پنهنجو ضلعو لکيو (مثال طور ملتان)',
+      pa: 'اپنا ضلع لکھو (مثلاً ملتان)',
+      ps: 'خپله ولسوالي ولیکئ (لکه ملتان)',
+      bal: 'وتی ضلع ءَ نبیس اِت (مثال ملتان)');
+  String get seasonGuideAll => _t('All', 'تمام',
+      sd: 'سڀ', pa: 'سارے', ps: 'ټول', bal: 'پُریں');
+  String get seasonGuideNoMatches => _t(
+      'No areas match your search.', 'آپ کی تلاش سے کوئی علاقہ نہیں ملا۔',
+      sd: 'اوهان جي ڳولا سان ڪو به علائقو نه مليو.',
+      pa: 'تہاڈی تلاش نال کوئی علاقہ نئیں لبھیا۔',
+      ps: 'ستاسو د لټون سره کومه سیمه سمون نه خوري.',
+      bal: 'تئی گیچ ءَ گۆن ہچ علاقہ نہ کپت۔');
+  String get rabiSeason => _t('Rabi season (Oct–Mar)', 'ربیع موسم (اکتوبر–مارچ)',
+      sd: 'ربيع موسم (آڪٽوبر–مارچ)',
+      pa: 'ربیع موسم (اکتوبر–مارچ)',
+      ps: 'ربیع موسم (اکتوبر–مارچ)',
+      bal: 'ربیع موسم (اکتوبر–مارچ)');
+  String get kharifSeason =>
+      _t('Kharif season (Apr–Sep)', 'خریف موسم (اپریل–ستمبر)',
+          sd: 'خريف موسم (اپريل–سيپٽمبر)',
+          pa: 'خریف موسم (اپریل–ستمبر)',
+          ps: 'خریف موسم (اپریل–ستمبر)',
+          bal: 'خریف موسم (اپریل–ستمبر)');
+  String get changeArea => _t('Change area', 'علاقہ بدلیں',
+      sd: 'علائقو تبديل ڪريو',
+      pa: 'علاقہ بدلو',
+      ps: 'سیمه بدله کړئ',
+      bal: 'علاقہ تبدیل کن اِت');
+  String get sowNow => _t('Sow now', 'ابھی بوئیں',
+      sd: 'هاڻي پوکيو', pa: 'ہُنے بیجو', ps: 'اوس وکرئ', bal: 'هنوں شُت کن اِت');
+  String get nextMonth => _t('Next month', 'اگلا مہینہ',
+      sd: 'اچڻ وارو مهينو',
+      pa: 'اگلا مہینہ',
+      ps: 'راتلونکې میاشت',
+      bal: 'آیوکیں ماہ');
+  String get allCropsForArea =>
+      _t('All crops for this area', 'اس علاقے کی تمام فصلیں',
+          sd: 'هن علائقي جون سڀ فصلون',
+          pa: 'ایس علاقے دیاں ساریاں فصلاں',
+          ps: 'د دې سیمې ټول فصلونه',
+          bal: 'ای علاقہ ئے پُریں فصل');
+  String get sowingTime => _t('Sowing time', 'بوائی کا وقت',
+      sd: 'پوکڻ جو وقت',
+      pa: 'بیجن دا ویلہ',
+      ps: 'د کرلو وخت',
+      bal: 'شُت ئے وخت');
+  String get cassiaSeedsBtn => _t('Cassia seeds', 'کیسیا بیج',
+      sd: 'ڪيسيا ٻج', pa: 'کیسیا بیج', ps: 'کیسیا تخمونه', bal: 'کیسیا تُخم');
+  String get shareOnWhatsApp => _t('Share on WhatsApp', 'واٹس ایپ پر شیئر کریں',
+      sd: 'واٽس ايپ تي شيئر ڪريو',
+      pa: 'واٹس ایپ تے شیئر کرو',
+      ps: 'په واټساپ شریک کړئ',
+      bal: 'واٹس ایپ ءَ شیئر کن اِت');
+  String get askCassiaAboutArea =>
+      _t('Ask Cassia about my area', 'اپنے علاقے کے بارے میں کیسیا سے پوچھیں',
+          sd: 'پنهنجي علائقي بابت ڪيسيا کان پڇو',
+          pa: 'اپنے علاقے بارے کیسیا توں پُچھو',
+          ps: 'د خپلې سیمې په اړه له کیسیا وپوښتئ',
+          bal: 'وتی علاقہ ئے بارہ ءَ کیسیا ءَ پُرس اِت');
+  String get seasonNothingThisMonth => _t(
+      'Nothing is listed for this month. See the full list below.',
+      'اس مہینے کے لیے کچھ درج نہیں۔ نیچے پوری فہرست دیکھیں۔',
+      sd: 'هن مهيني لاءِ ڪجهه درج ناهي. هيٺ پوري فهرست ڏسو.',
+      pa: 'ایس مہینے لئی کجھ درج نئیں۔ تھلے پوری فہرست ویکھو۔',
+      ps: 'د دې میاشتې لپاره څه نشته. لاندې بشپړه لیست وګورئ.',
+      bal: 'ای ماہ ئے واستہ چیزے نیست۔ ایر ءَ پُریں لسٹ ءَ گند اِت۔');
+  String get rainfedNote => _t(
+      'Rainfed area: sow after good rain; dates are approximate.',
+      'بارانی علاقہ: اچھی بارش کے بعد بوئیں؛ تاریخیں تخمینی ہیں۔',
+      sd: 'بارش تي ڀاڙيندڙ علائقو: سٺي برسات کان پوءِ پوکيو؛ تاريخون اندازاً آهن.',
+      pa: 'بارانی علاقہ: چنگی بارش توں بعد بیجو؛ تریخاں اندازن نیں۔',
+      ps: 'باراني سیمه: له ښه باران وروسته وکرئ؛ نېټې نږدې دي.',
+      bal: 'باراني علاقہ: جوانیں گوارش ئے رند ءَ شُت کن اِت؛ تاریخ اندازاً اَنت۔');
+  String get seasonDisclaimer => _t(
+      'General guide for this area. Sowing time changes with weather, soil and '
+          'variety. Confirm with your local agriculture office or dealer '
+          'before sowing.',
+      'اس علاقے کے لیے عمومی رہنمائی۔ بوائی کا وقت موسم، مٹی اور قسم کے مطابق '
+          'بدلتا ہے۔ بوائی سے پہلے اپنے مقامی زرعی دفتر یا ڈیلر سے تصدیق کریں۔',
+      sd: 'هن علائقي لاءِ عام رهنمائي. پوکڻ جو وقت موسم، مٽي ۽ قسم سان بدلجي ٿو. '
+          'پوکڻ کان اڳ پنهنجي مقامي زرعي آفيس يا ڊيلر کان تصديق ڪريو.',
+      pa: 'ایس علاقے لئی عام رہنمائی۔ بیجن دا ویلہ موسم، مٹی تے قسم نال بدلدا اے۔ '
+          'بیجن توں پہلاں اپنے مقامی زرعی دفتر یا ڈیلر توں تصدیق کرو۔',
+      ps: 'د دې سیمې لپاره عمومي لارښود. د کرلو وخت د هوا، خاورې او ډول سره بدلېږي. '
+          'له کرلو مخکې د خپلې سیمې له کرنیز دفتر یا پلورونکي سره تایید وکړئ.',
+      bal: 'ای علاقہ ئے واستہ عمومی رہنمائی۔ شُت ئے وخت موسم، گِل ءُ قسم ءَ گۆن تبدیل '
+          'بیت۔ شُت ئے پیسر وتی مقامی زرعی دفتر یا ڈیلر ءَ گۆن تصدیق کن اِت۔');
+
   String get motto => _t('Grow with Cassia', 'کیسیا کے ساتھ اُگائیں',
       sd: 'ڪيسيا سان گڏ پوکيو',
       pa: 'کیسیا نال اُگاؤ',
@@ -1068,6 +1640,13 @@ class AppStrings {
       sd: 'برانڊ', pa: 'برانڈ', ps: 'برانډ', bal: 'برانڈ');
   String get cassiaBrand => _t('Cassia', 'کیسیا',
       sd: 'ڪيسيا', pa: 'کیسیا', ps: 'کیسیا', bal: 'کیسیا');
+  // Accessibility label for an "Our brands" card; opens the Shop for a brand.
+  // The brand name itself (Cassia / Malapine) is a proper noun, kept as-is.
+  String shopBrand(String brand) => _t('Shop $brand seeds', '$brand کے بیج دیکھیں',
+      sd: '$brand جا ٻج ڏسو',
+      pa: '$brand دے بیج ویکھو',
+      ps: 'د $brand تخمونه وګورئ',
+      bal: '$brand ئے تخم ءَ گند');
   String get cropLabel => _t('Crop', 'فصل',
       sd: 'فصل', pa: 'فصل', ps: 'فصل', bal: 'فصل');
   String get typeLabel => _t('Type', 'قسم',
@@ -2359,6 +2938,34 @@ class AppStrings {
       pa: 'تہاڈے نیڑے ڈیلر',
       ps: 'ستاسو نږدې ډیلران',
       bal: 'تئی نزّیک ڈیلر');
+  String get dealersNearYouHint => _t(
+      'These dealers are in your area. Call or message any of them to order.',
+      'یہ ڈیلر آپ کے علاقے میں ہیں۔ آرڈر کے لیے کسی کو بھی کال یا پیغام کریں۔',
+      sd: 'هي ڊيلر اوهان جي علائقي ۾ آهن. آرڊر لاءِ ڪنهن کي به ڪال يا ميسيج ڪريو.',
+      pa: 'ایہہ ڈیلر تہاڈے علاقے وچ نیں۔ آرڈر لئی کسے نوں وی کال یا میسج کرو۔',
+      ps: 'دا ډیلران ستاسو په سیمه کې دي. د اوردر لپاره هر یو ته زنګ ووهئ یا پیغام ورکړئ.',
+      bal: 'ای ڈیلر تئی علاقہ ءَ اَنت۔ آرڈر ئے واستہ ہر یک ءَ کال یا پیام کن اِت۔');
+  String get otherDealers => _t('Other dealers', 'دیگر ڈیلر',
+      sd: 'ٻيا ڊيلر',
+      pa: 'ہور ڈیلر',
+      ps: 'نور ډیلران',
+      bal: 'دگہ ڈیلر');
+  String get allDealers => _t('All dealers', 'تمام ڈیلر',
+      sd: 'سڀ ڊيلر',
+      pa: 'سارے ڈیلر',
+      ps: 'ټول ډیلران',
+      bal: 'سجّہیں ڈیلر');
+  String noDealersNearbyShowingAll(String district) => _t(
+      'No dealers in $district yet. Here are our other dealers — you can contact any of them, or ask our team.',
+      '${data(district)} میں ابھی کوئی ڈیلر نہیں۔ یہ ہمارے دیگر ڈیلر ہیں — آپ کسی سے بھی رابطہ کر سکتے ہیں، یا ہماری ٹیم سے پوچھیں۔',
+      sd: '${data(district)} ۾ اڃا ڪو ڊيلر ناهي. هي اسان جا ٻيا ڊيلر آهن — اوهان '
+          'ڪنهن سان به رابطو ڪري سگهو ٿا، يا اسان جي ٽيم کان پڇو.',
+      pa: '${data(district)} وچ ہلے کوئی ڈیلر نئیں۔ ایہہ ساڈے ہور ڈیلر نیں — تُسی '
+          'کسے نال وی رابطہ کر سکدے او، یا ساڈی ٹیم توں پُچھو۔',
+      ps: 'په ${data(district)} کې لا کوم ډیلر نشته. دا زموږ نور ډیلران دي — تاسو '
+          'له هر یو سره اړیکه نیولی شئ، یا زموږ له ټیم وپوښتئ.',
+      bal: '${data(district)} ءَ هنوں ہچ ڈیلر نیست۔ ای مئی دگہ ڈیلر اَنت — تئو ہر '
+          'یک ءَ گۆن رابطہ کُت کن اِت، یا مئی ٹیم ءَ پُرس اِت۔');
   String get yourTownBadge => _t('Your town', 'آپ کا شہر',
       sd: 'اوهان جو شهر', pa: 'تہاڈا شہر', ps: 'ستاسو ښار', bal: 'تئی شہر');
   String get callLabel => _t('Call', 'کال',
@@ -2504,6 +3111,59 @@ class AppStrings {
       pa: 'سائن آؤٹ ہو گیا۔',
       ps: 'وتل وشو.',
       bal: 'سائن آؤٹ بوت۔');
+
+  // Farmer profile: the header menu, the account page, orders and the
+  // change-secret-number sheet. Regional languages fall back to the Urdu
+  // wording until their own is filled in.
+  String get myProfile => _t('My profile', 'میری پروفائل');
+  String get editProfile => _t('Edit profile', 'پروفائل میں تبدیلی');
+  String get saveChanges => _t('Save changes', 'تبدیلیاں محفوظ کریں');
+  String get profileUpdated =>
+      _t('Profile updated.', 'پروفائل اپ ڈیٹ ہو گئی۔');
+  String get loginNumberNote => _t(
+      'This is your login number; it cannot be changed here.',
+      'یہ آپ کا لاگ اِن نمبر ہے؛ اسے یہاں تبدیل نہیں کیا جا سکتا۔');
+  String get myOrders => _t('My orders', 'میرے آرڈرز');
+  String get noOrdersYet => _t('No orders yet', 'ابھی کوئی آرڈر نہیں');
+  String get noOrdersHint => _t(
+      'Orders you send on WhatsApp will show here.',
+      'آپ واٹس ایپ پر جو آرڈر بھیجیں گے وہ یہاں نظر آئیں گے۔');
+  String get ordersUnavailable => _t(
+      'Could not load your orders. Please try again later.',
+      'آپ کے آرڈرز لوڈ نہیں ہو سکے۔ براہِ کرم بعد میں دوبارہ کوشش کریں۔');
+  String get accountSection => _t('Account', 'اکاؤنٹ');
+  String get changeSecretNumber =>
+      _t('Change secret number', 'خفیہ نمبر تبدیل کریں');
+  String get changePinHint => _t(
+      'Enter your current secret number, then choose a new one.',
+      'اپنا موجودہ خفیہ نمبر درج کریں، پھر نیا نمبر منتخب کریں۔');
+  String get currentSecretNumber =>
+      _t('Current secret number', 'موجودہ خفیہ نمبر');
+  String get newSecretNumber => _t('New secret number', 'نیا خفیہ نمبر');
+  String get confirmNewSecretNumber =>
+      _t('Confirm new secret number', 'نیا خفیہ نمبر دوبارہ درج کریں');
+  String get currentPinWrong =>
+      _t('Your current secret number is wrong.', 'آپ کا موجودہ خفیہ نمبر غلط ہے۔');
+  String get pinChanged =>
+      _t('Secret number changed.', 'خفیہ نمبر تبدیل ہو گیا۔');
+  String get orderStatusNew => _t('New', 'نیا');
+  String get orderStatusConfirmed => _t('Confirmed', 'تصدیق شدہ');
+  String get orderStatusDelivered => _t('Delivered', 'پہنچا دیا');
+  String get orderStatusCancelled => _t('Cancelled', 'منسوخ');
+
+  // Dealer profile: the details card and the change-password sheet.
+  String get myDetails => _t('My details', 'میری تفصیلات');
+  String get notesLabel => _t('Notes', 'نوٹس');
+  String get changePassword => _t('Change password', 'پاس ورڈ تبدیل کریں');
+  String get changePasswordHint => _t(
+      'Enter your current password, then choose a new one.',
+      'اپنا موجودہ پاس ورڈ درج کریں، پھر نیا پاس ورڈ منتخب کریں۔');
+  String get currentPassword => _t('Current password', 'موجودہ پاس ورڈ');
+  String get newPassword => _t('New password', 'نیا پاس ورڈ');
+  String get currentPasswordWrong =>
+      _t('Your current password is wrong.', 'آپ کا موجودہ پاس ورڈ غلط ہے۔');
+  String get passwordChanged =>
+      _t('Password changed.', 'پاس ورڈ تبدیل ہو گیا۔');
 
   /// How much space the name uses in a short greeting, e.g. "Hi, Ali".
   String hiName(String name) =>

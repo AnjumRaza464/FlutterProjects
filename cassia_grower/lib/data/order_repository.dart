@@ -1,27 +1,81 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
+import '../admin/admin_order.dart';
 import '../models/seed_order.dart';
+import '../services/account_service.dart';
 
-/// Writes order requests to the Firestore `orders` collection.
+/// Writes order requests to the Firestore `orders` collection, and reads back
+/// the signed-in farmer's own orders for their profile.
 ///
-/// The mobile app only ever creates orders here; the admin web panel
-/// (Phase 6) is what reads them and updates their status.
+/// The admin web panel is what reads every order and updates their status
+/// (see OrderAdminService); here a farmer may only create an order and read
+/// the ones stamped with their own id.
 class OrderRepository {
-  OrderRepository({this._firestore});
+  // Public names (not `this._firestore`) so tests in another library can pass
+  // fakes; the initializing-formal lint would force a private parameter name.
+  OrderRepository({FirebaseFirestore? firestore, FirebaseAuth? auth})
+      : _firestore = firestore, // ignore: prefer_initializing_formals
+        _auth = auth; // ignore: prefer_initializing_formals
 
-  // Resolved lazily so screens can be tested without Firebase.
+  // Resolved lazily so screens — and tests — can supply fakes.
   final FirebaseFirestore? _firestore;
+  final FirebaseAuth? _auth;
+
+  FirebaseFirestore get _db => _firestore ?? FirebaseFirestore.instance;
+  FirebaseAuth get _authInstance => _auth ?? FirebaseAuth.instance;
 
   /// Saves [order] as a new document. Completes once the server has accepted
   /// it; while the phone is offline the write waits in Firestore's local
   /// queue and is sent when the connection returns.
+  ///
+  /// When a farmer is signed in, the order is stamped with their id so it can
+  /// show up later under "My orders" in their profile. An order placed while
+  /// signed out carries no id and stays private to the admin panel.
   Future<void> save(SeedOrder order) {
-    final db = _firestore ?? FirebaseFirestore.instance;
-    return db.collection('orders').doc().set({
+    final user = _authInstance.currentUser;
+    final farmerUid =
+        CassiaAccounts.roleOf(user) == AccountRole.farmer ? user!.uid : null;
+    return _db.collection('orders').doc().set({
       ...order.toMap(),
+      // Dropped entirely when nobody is signed in (null-aware map entry).
+      'uid': ?farmerUid,
       'status': 'new',
       'channel': 'whatsapp',
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
+
+  /// The signed-in farmer's own orders, newest first. Kept live so a status
+  /// change made in the admin panel shows up without reopening the profile.
+  ///
+  /// Sorted on the device (not with `orderBy`) so the query needs no composite
+  /// index — a farmer only ever has a handful of orders.
+  Stream<List<AdminOrder>> watchForFarmer(String uid) {
+    return _db
+        .collection('orders')
+        .where('uid', isEqualTo: uid)
+        .snapshots()
+        .map((snap) {
+      final orders = [
+        for (final doc in snap.docs)
+          AdminOrder.fromMap(
+            doc.id,
+            doc.data(),
+            createdAt: _date(doc.data()['createdAt']),
+          ),
+      ]..sort((a, b) {
+          final at = a.createdAt;
+          final bt = b.createdAt;
+          // Orders still waiting for the server's timestamp sort to the top.
+          if (at == null) return bt == null ? 0 : -1;
+          if (bt == null) return 1;
+          return bt.compareTo(at);
+        });
+      return orders;
+    });
+  }
+
+  static DateTime? _date(Object? value) =>
+      value is Timestamp ? value.toDate() : null;
 }

@@ -137,7 +137,7 @@ class _FarmerFinderState extends State<_FarmerFinder> {
   bool _loading = true;
   String _district = '';
   String _town = '';
-  Future<List<DealerListing>>? _results;
+  Future<DealerResults>? _results;
 
   @override
   void initState() {
@@ -161,7 +161,7 @@ class _FarmerFinderState extends State<_FarmerFinder> {
   }
 
   void _search() {
-    _results = widget.finder.nearby(district: _district, town: _town);
+    _results = widget.finder.search(district: _district, town: _town);
   }
 
   Future<void> _changeLocation() async {
@@ -256,7 +256,7 @@ class _FarmerFinderState extends State<_FarmerFinder> {
   }
 
   Widget _resultsSection(BuildContext context, AppStrings s) {
-    return FutureBuilder<List<DealerListing>>(
+    return FutureBuilder<DealerResults>(
       future: _results,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
@@ -271,8 +271,11 @@ class _FarmerFinderState extends State<_FarmerFinder> {
             onAction: () => setState(_search),
           );
         }
-        final dealers = snap.data ?? const <DealerListing>[];
-        if (dealers.isEmpty) {
+        final near = snap.data?.near ?? const <DealerListing>[];
+        final rest = snap.data?.rest ?? const <DealerListing>[];
+
+        // The directory is empty — no dealer anywhere to show.
+        if (near.isEmpty && rest.isEmpty) {
           return _InfoCard(
             emoji: '🔍',
             title: s.noDealersNearbyTitle,
@@ -281,23 +284,51 @@ class _FarmerFinderState extends State<_FarmerFinder> {
             onAction: () => Launchers.whatsAppEnquiry(),
           );
         }
+
         final wantedTown = DealerListing.normalizePlace(_town);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SectionTitle(s.dealersNearYou),
-            for (final d in dealers) ...[
-              _DealerCard(
-                dealer: d,
-                sameTown: wantedTown.isNotEmpty &&
-                    DealerListing.normalizePlace(d.town) == wantedTown,
-              ),
+            if (near.isNotEmpty) ...[
+              // Dealers in the farmer's own area — suggested first.
+              SectionTitle(s.dealersNearYou),
+              _hint(context, s.dealersNearYouHint),
               const SizedBox(height: 12),
+              for (final d in near) ...[
+                _DealerCard(
+                  dealer: d,
+                  sameTown: wantedTown.isNotEmpty &&
+                      DealerListing.normalizePlace(d.town) == wantedTown,
+                ),
+                const SizedBox(height: 12),
+              ],
+            ] else
+              // No local dealer: explain, and fall back to all dealers below.
+              _InfoCard(
+                emoji: '📍',
+                title: s.noDealersNearbyTitle,
+                body: s.noDealersNearbyShowingAll(_district),
+                action: s.askOurTeam,
+                onAction: () => Launchers.whatsAppEnquiry(),
+              ),
+            if (rest.isNotEmpty) ...[
+              SectionTitle(near.isEmpty ? s.allDealers : s.otherDealers),
+              const SizedBox(height: 2),
+              for (final d in rest) ...[
+                _DealerCard(dealer: d, sameTown: false),
+                const SizedBox(height: 12),
+              ],
             ],
           ],
         );
       },
     );
+  }
+
+  Widget _hint(BuildContext context, String text) {
+    final c = context.colors;
+    return Text(text,
+        style: TextStyle(color: c.muted, fontSize: 13, height: 1.35));
   }
 }
 

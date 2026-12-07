@@ -82,6 +82,30 @@ class DealerAuthService {
 
   Future<void> signOut() => _auth.signOut();
 
+  /// Changes the dealer's password. Firebase asks the dealer to have signed in
+  /// recently, so we first re-confirm the current password, then set the new
+  /// one. A wrong current password surfaces as [AccountError.wrongCredentials].
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _auth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null) {
+      throw const AccountException(AccountError.other);
+    }
+    try {
+      final cred =
+          EmailAuthProvider.credential(email: email, password: currentPassword);
+      await user.reauthenticateWithCredential(cred);
+      await user.updatePassword(newPassword);
+    } on FirebaseAuthException catch (e) {
+      throw AccountException(_mapSignIn(e.code));
+    } catch (_) {
+      throw const AccountException(AccountError.other);
+    }
+  }
+
   /// The signed-in dealer's account, kept live.
   Stream<DealerAccount?> watchAccount(String uid) =>
       _dealers.doc(uid).snapshots().map(

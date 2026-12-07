@@ -560,6 +560,25 @@ void main() {
 
       expect(product.features, isEmpty);
     });
+
+    test('honours an explicit brand, and defaults it to Cassia', () {
+      expect(
+          Product.fromMap('m', {'name': 'Metro F1', 'brand': 'Malapine'}).brand,
+          'Malapine');
+      expect(Product.fromMap('r', {'name': 'Redo F1'}).brand, 'Cassia');
+    });
+
+    test('infers the brand from the sub-brand line for older documents', () {
+      // Documents saved before the brand field existed: Malapine ones carry
+      // the sub-brand line, everything else is Cassia.
+      expect(
+          Product.fromMap('z', {'name': 'Zarar F1', 'brandLine': 'Malapine'})
+              .brand,
+          'Malapine');
+      expect(
+          Product.fromMap('a', {'name': 'Ahmer F1', 'brandLine': ''}).brand,
+          'Cassia');
+    });
   });
 
   group('Queen F1', () {

@@ -1,8 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/crop_choices.dart';
 import '../../l10n/app_strings.dart';
-import '../../models/farmer_profile.dart';
 import '../../services/account_exception.dart';
 import '../../services/account_service.dart';
 import '../../services/farmer_auth_service.dart';
@@ -11,24 +11,7 @@ import '../../widgets/account_field.dart';
 import '../../widgets/cassia_header.dart';
 import '../../widgets/cassia_ui.dart';
 import '../../widgets/district_picker.dart';
-
-/// A crop a farmer can pick while registering. Stored by its English name.
-typedef _Crop = ({String emoji, String en, String ur});
-
-const List<_Crop> _cropChoices = [
-  (emoji: '🍅', en: 'Tomato', ur: 'ٹماٹر'),
-  (emoji: '🌶️', en: 'Chilli', ur: 'مرچ'),
-  (emoji: '🌿', en: 'Okra', ur: 'بھنڈی'),
-  (emoji: '🥒', en: 'Cucumber', ur: 'کھیرا'),
-  (emoji: '🍆', en: 'Brinjal', ur: 'بینگن'),
-  (emoji: '🥬', en: 'Gourds', ur: 'کدو'),
-  (emoji: '🫛', en: 'Peas', ur: 'مٹر'),
-  (emoji: '🌾', en: 'Paddy', ur: 'دھان'),
-  (emoji: '🥕', en: 'Carrot', ur: 'گاجر'),
-  (emoji: '🧅', en: 'Onion', ur: 'پیاز'),
-  (emoji: '🌱', en: 'Wheat', ur: 'گندم'),
-  (emoji: '🧺', en: 'Cotton', ur: 'کپاس'),
-];
+import 'farmer_profile_screen.dart';
 
 /// The farmer's door: login with a mobile number and secret number (PIN), a
 /// step-by-step register, and — once signed in — their own account page.
@@ -48,7 +31,7 @@ class FarmerAuthScreen extends StatelessWidget {
         builder: (context, snapshot) {
           final user = snapshot.data;
           if (CassiaAccounts.roleOf(user) == AccountRole.farmer) {
-            return _FarmerAccountView(uid: user!.uid, service: auth);
+            return FarmerProfileView(uid: user!.uid, service: auth);
           }
           return _FarmerForms(service: auth);
         },
@@ -461,7 +444,7 @@ class _FarmerFormsState extends State<_FarmerForms> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final crop in _cropChoices)
+            for (final crop in kCropChoices)
               _CropChip(
                 label: '${crop.emoji} ${rtl ? crop.ur : crop.en}',
                 selected: _crops.contains(crop.en),
@@ -489,146 +472,6 @@ class _FarmerFormsState extends State<_FarmerForms> {
         const SizedBox(height: 8),
         field,
       ],
-    );
-  }
-}
-
-// --------------------------------------------------------- account view
-
-class _FarmerAccountView extends StatelessWidget {
-  const _FarmerAccountView({required this.uid, required this.service});
-
-  final String uid;
-  final FarmerAuthService service;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.s;
-    final c = context.colors;
-    final under = MediaQuery.paddingOf(context).bottom;
-
-    return StreamBuilder<FarmerProfile?>(
-      stream: service.watchProfile(uid),
-      builder: (context, snapshot) {
-        final profile = snapshot.data;
-        final user = FirebaseAuth.instance.currentUser;
-        final name = profile?.name.isNotEmpty == true
-            ? profile!.name
-            : (user?.displayName ?? '');
-        final phone = profile?.phone ??
-            (user?.email?.split('@').first ?? '');
-
-        return ListView(
-          padding: EdgeInsets.fromLTRB(16, 14, 16, under + 24),
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF123E22), Color(0xFF1F5A30)],
-                ),
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: Column(
-                children: [
-                  const Text('🧑‍🌾', style: TextStyle(fontSize: 44)),
-                  const SizedBox(height: 8),
-                  Text(
-                    name.isEmpty ? s.myFarmerAccount : name,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800),
-                  ),
-                  if (phone.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text('📱 ${s.data(phone)}',
-                        style: const TextStyle(
-                            color: Color(0xDDFFFFFF), fontSize: 13)),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            if ((profile?.district ?? '').isNotEmpty)
-              _infoRow(context, '📍', s.myDistrict, profile!.district),
-            if ((profile?.town ?? '').isNotEmpty)
-              _infoRow(context, '🏙️', s.cityTown, profile!.town),
-            if ((profile?.village ?? '').isNotEmpty)
-              _infoRow(context, '🏡', s.myVillage, profile!.village),
-            if (profile != null && profile.crops.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              SectionTitle(s.myCrops),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final crop in profile.crops)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: c.card,
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(color: c.line),
-                      ),
-                      child: Text(crop,
-                          style: TextStyle(
-                              color: c.ink, fontWeight: FontWeight.w600)),
-                    ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 26),
-            BlockButton(
-              label: s.signOut,
-              outlined: true,
-              onTap: () async {
-                await service.signOut();
-                if (context.mounted) {
-                  Navigator.of(context).maybePop();
-                  showToast(context, s.signedOut);
-                }
-              },
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _infoRow(
-      BuildContext context, String emoji, String label, String value) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: c.line),
-        ),
-        child: Row(
-          children: [
-            Text(emoji, style: const TextStyle(fontSize: 18)),
-            const SizedBox(width: 12),
-            Text(label,
-                style: TextStyle(color: c.muted, fontSize: 13)),
-            const Spacer(),
-            Flexible(
-              child: Text(value,
-                  textAlign: TextAlign.end,
-                  style:
-                      TextStyle(color: c.ink, fontWeight: FontWeight.w700)),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

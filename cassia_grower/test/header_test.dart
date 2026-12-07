@@ -1,10 +1,9 @@
-// Tests for the header above the tabs: the back button, the profile button,
-// the light/dark switch and the language menu.
+// Tests for the header above the tabs: the back button, the light/dark switch
+// and the language menu.
 
 import 'package:cassia_grower/data/product_repository.dart';
 import 'package:cassia_grower/main.dart';
 import 'package:cassia_grower/models/product.dart';
-import 'package:cassia_grower/screens/more_screen.dart';
 import 'package:cassia_grower/screens/root_nav.dart';
 import 'package:cassia_grower/state/app_settings.dart';
 import 'package:cassia_grower/state/cart_controller.dart';
@@ -104,13 +103,14 @@ void main() {
     expect(find.text('←'), findsNothing);
   });
 
-  testWidgets('the profile button opens settings and support',
+  testWidgets('the farmer profile button is hidden until a farmer signs in',
       (tester) async {
     await _open(tester);
 
-    await _tap(tester, find.text('👤'));
-
-    expect(find.byType(MoreScreen), findsOneWidget);
+    // The header shows the farmer account button (🧑‍🌾) only once a farmer is
+    // signed in; with nobody signed in it is absent. Support and the About
+    // page are still reached from Home's quick-action tiles.
+    expect(find.text('🧑‍🌾'), findsNothing);
   });
 
   testWidgets('the round switch turns dark mode on and off', (tester) async {

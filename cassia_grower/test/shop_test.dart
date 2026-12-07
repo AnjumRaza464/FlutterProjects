@@ -37,6 +37,13 @@ const _roundGourd = Product(
     name: 'Round One',
     crop: 'Round gourd',
     cropKey: 'round_gourd');
+// A Malapine-brand variety, to prove the "Our brands" filter.
+const _malaBitter = Product(
+    id: 'mala_bitter',
+    name: 'Zarar F1',
+    crop: 'Bitter gourd',
+    cropKey: 'bitter_gourd',
+    brand: Product.brandMalapine);
 
 /// A catalog the test can change while the Shop is open.
 class _Catalog extends ProductRepository {
@@ -53,12 +60,17 @@ Future<_Catalog> _openShop(
   List<Product> products, {
   AppLanguage language = AppLanguage.en,
   ValueNotifier<String?>? cropRequest,
+  ValueNotifier<String?>? brandRequest,
 }) async {
   final catalog = _Catalog()..show(products);
   await tester.pumpWidget(CassiaApp(
     settings: AppSettings()..setLanguage(language),
     cart: CartController(),
-    home: ShopScreen(repository: catalog, cropRequest: cropRequest),
+    home: ShopScreen(
+      repository: catalog,
+      cropRequest: cropRequest,
+      brandRequest: brandRequest,
+    ),
   ));
   await tester.pumpAndSettle();
   return catalog;
@@ -217,6 +229,21 @@ void main() {
     expect(find.text('Redo F1'), findsNothing);
   });
 
+  testWidgets('a brand asked for from Home filters the shop to that brand',
+      (tester) async {
+    final request = ValueNotifier<String?>(null);
+    addTearDown(request.dispose);
+    await _openShop(tester, [_redo, _malaBitter], brandRequest: request);
+
+    request.value = Product.brandMalapine;
+    await tester.pumpAndSettle();
+
+    // The brand name lands in the search box, narrowing the list to it.
+    expect(find.widgetWithText(TextField, 'Malapine'), findsOneWidget);
+    expect(find.text('Zarar F1'), findsOneWidget); // the Malapine variety
+    expect(find.text('Redo F1'), findsNothing); // a Cassia variety, hidden
+  });
+
   testWidgets('in Urdu the chips are translated', (tester) async {
     await _openShop(tester, [_redo, _okra], language: AppLanguage.ur);
 
@@ -285,6 +312,23 @@ void main() {
 
     test('something else does not match', () {
       expect(p.matchesSearch('chilli'), isFalse);
+    });
+
+    test('matches the brand, so the "Our brands" shortcuts can filter by it',
+        () {
+      const cassia = Product(
+          id: 'c', name: 'Redo F1', crop: 'Tomato', cropKey: 'tomato');
+      const mala = Product(
+          id: 'm',
+          name: 'Zarar F1',
+          crop: 'Bitter gourd',
+          cropKey: 'bitter_gourd',
+          brand: Product.brandMalapine);
+
+      expect(cassia.matchesSearch('Cassia'), isTrue);
+      expect(cassia.matchesSearch('Malapine'), isFalse);
+      expect(mala.matchesSearch('Malapine'), isTrue);
+      expect(mala.matchesSearch('Cassia'), isFalse);
     });
   });
 

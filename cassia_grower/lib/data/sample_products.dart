@@ -89,6 +89,7 @@ const List<Product> kSampleProducts = [
     type: 'Hybrid',
     packSize: '50 g',
     brandLine: 'MalaPine',
+    brand: Product.brandMalapine,
     printedInfo: 'Germination 85% • Purity 98% • $_sample',
     available: true,
     sortOrder: 70,

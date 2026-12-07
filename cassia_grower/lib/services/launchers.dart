@@ -28,6 +28,13 @@ class Launchers {
     );
   }
 
+  /// Opens WhatsApp's "share with…" picker pre-filled with [message], so the
+  /// farmer can send it to any contact (no fixed recipient). Used by the
+  /// Season Guide's "Share on WhatsApp".
+  static Future<bool> shareOnWhatsApp(String message) {
+    return _launch('https://wa.me/?text=${Uri.encodeComponent(message)}');
+  }
+
   /// Opens a WhatsApp chat with a specific [number] (a dealer), pre-filled
   /// with [message]. The farmer reviews and sends it themselves.
   static Future<bool> whatsAppTo(String number, String message) {

@@ -11,6 +11,12 @@ class Product {
   final String type; // e.g. "Hybrid" / "Selection"
   final String packSize; // e.g. "10 g" (may be empty)
   final String brandLine; // e.g. "MalaPine" (optional sub-brand)
+
+  /// Which company brand the variety is sold under — [brandCassia] or
+  /// [brandMalapine]. Set in the admin panel; it drives the "Our brands"
+  /// shortcuts on Home (a tap opens the Shop filtered to that brand) and is
+  /// part of what the Shop's search box matches.
+  final String brand;
   final String printedInfo; // germination/purity text printed on pack
   final String imageUrl; // primary image (first of [imageUrls]); kept for
   // backward compatibility with products saved before galleries existed.
@@ -35,6 +41,10 @@ class Product {
   /// "Features" on its page. Empty until Cassia supplies them.
   final List<String> features;
 
+  /// The two brands Cassia Seed (Pvt) Ltd. sells under.
+  static const String brandCassia = 'Cassia';
+  static const String brandMalapine = 'Malapine';
+
   const Product({
     required this.id,
     required this.name,
@@ -43,6 +53,7 @@ class Product {
     this.type = '',
     this.packSize = '',
     this.brandLine = '',
+    this.brand = brandCassia,
     this.printedInfo = '',
     this.imageUrl = '',
     this.imageUrls = const [],
@@ -62,6 +73,7 @@ class Product {
       type: (map['type'] ?? '') as String,
       packSize: (map['packSize'] ?? '') as String,
       brandLine: (map['brandLine'] ?? '') as String,
+      brand: _brandFrom(map),
       printedInfo: (map['printedInfo'] ?? '') as String,
       imageUrl: (map['imageUrl'] ?? '') as String,
       imageUrls: [
@@ -78,12 +90,25 @@ class Product {
     );
   }
 
+  /// The brand to use for a stored document. Honours an explicit `brand`
+  /// field when present; otherwise (older documents, saved before the field
+  /// existed) it is inferred from the sub-brand line, so Malapine varieties
+  /// stay Malapine and everything else is Cassia.
+  static String _brandFrom(Map<String, dynamic> map) {
+    final raw = (map['brand'] ?? '').toString().trim();
+    if (raw.isNotEmpty) return raw;
+    final line = (map['brandLine'] ?? '').toString().toLowerCase();
+    return line.contains('malapine') ? brandMalapine : brandCassia;
+  }
+
   /// Whether this product matches what a farmer typed in the Shop's search
   /// box. Every word of [query] must appear somewhere in the name, crop,
-  /// type, sub-brand or pack size; upper/lower case doesn't matter. An empty
-  /// query matches everything.
+  /// type, sub-brand, pack size or brand; upper/lower case doesn't matter. An
+  /// empty query matches everything. Matching the brand is what lets the
+  /// "Our brands" shortcuts on Home open the Shop filtered to one brand.
   bool matchesSearch(String query) {
-    final text = [name, crop, type, brandLine, packSize].join(' ').toLowerCase();
+    final text =
+        [name, crop, type, brandLine, packSize, brand].join(' ').toLowerCase();
     return query
         .toLowerCase()
         .split(RegExp(r'\s+'))
@@ -106,6 +131,7 @@ class Product {
       'type': type,
       'packSize': packSize,
       'brandLine': brandLine,
+      'brand': brand,
       'printedInfo': printedInfo,
       'imageUrl': imageUrl,
       'imageUrls': imageUrls,

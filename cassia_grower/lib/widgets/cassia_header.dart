@@ -1,26 +1,27 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_strings.dart';
+import '../screens/account/dealer_portal_screen.dart';
+import '../screens/account/farmer_auth_screen.dart';
+import '../services/account_service.dart';
 import '../state/app_settings.dart';
 import '../theme/app_colors.dart';
 import 'cassia_ui.dart';
 
 /// The header shown above every tab, as in the approved design. From the
 /// start of the line: a back button (on every tab but Home), the logo over
-/// the company's motto, then the profile button, the light/dark switch and
-/// the language menu. White fading to cream, with rounded bottom corners
-/// and a dashed gold line just under it.
+/// the company's motto, then the light/dark switch and the language menu.
+/// White fading to cream, with rounded bottom corners and a dashed gold line
+/// just under it.
 ///
 /// Its colours are fixed: the header looks the same in light and dark mode.
 class CassiaHeader extends StatelessWidget implements PreferredSizeWidget {
-  const CassiaHeader({super.key, this.onBack, this.onProfile});
+  const CassiaHeader({super.key, this.onBack});
 
   /// Goes back to the tab the farmer came from. Null hides the button, as
   /// on Home, where there is nowhere to go back to.
   final VoidCallback? onBack;
-
-  /// Opens the farmer's own page. Null hides the button.
-  final VoidCallback? onProfile;
 
   static const _ink = AppColors.brown;
 
@@ -36,14 +37,10 @@ class CassiaHeader extends StatelessWidget implements PreferredSizeWidget {
     final buttons = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (onProfile != null)
-          _HeaderPill(
-            tooltip: s.supportAndAbout,
-            onTap: onProfile!,
-            child: const Text('👤', style: TextStyle(fontSize: 13, height: 1.3)),
-          ),
+        // Only shows once a farmer is signed in: their account, with a short
+        // menu to open their profile or sign out.
+        const _ProfileMenu(),
         if (settings != null) ...[
-          const SizedBox(width: 6),
           _ThemeSwitch(
             dark: dark,
             tooltip: s.switchTheme,
@@ -136,7 +133,9 @@ class CassiaHeader extends StatelessWidget implements PreferredSizeWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const CassiaLogo(height: 44),
+        // The header sits on a cream surface, so the logo is drawn with no
+        // white chip behind it (cut-out artwork), as in the approved design.
+        const CassiaLogo.bare(height: 44),
         const SizedBox(height: 2),
         Padding(
           padding: const EdgeInsetsDirectional.only(start: 2),
@@ -264,6 +263,108 @@ class _ThemeSwitch extends StatelessWidget {
               const BoxShadow(color: Colors.white, spreadRadius: 2),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the profile menu can do.
+enum _ProfileAction { profile, signOut }
+
+/// The signed-in account's button in the header. It appears only while a
+/// farmer or a dealer is signed in, and opens a short menu: open their profile
+/// (or dashboard), or sign out. A signed-out visitor sees nothing here.
+class _ProfileMenu extends StatelessWidget {
+  const _ProfileMenu();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        final role = CassiaAccounts.roleOf(snapshot.data);
+        // 🧑‍🌾 for a farmer, 🤝 for a dealer; nothing for a signed-out visitor.
+        final emoji = switch (role) {
+          AccountRole.farmer => '🧑‍🌾',
+          AccountRole.dealer => '🤝',
+          AccountRole.none => null,
+        };
+        if (emoji == null) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsetsDirectional.only(end: 6),
+          child: _HeaderPill(
+            tooltip: context.s.myProfile,
+            onTap: () => _open(context, role),
+            child: Text(emoji, style: const TextStyle(fontSize: 18, height: 1.2)),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _open(BuildContext context, AccountRole role) async {
+    final s = context.s;
+    final navigator = Navigator.of(context);
+    final button = context.findRenderObject()! as RenderBox;
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final at = button.localToGlobal(Offset.zero, ancestor: overlay);
+    // Just under the button, lined up with its outer edge.
+    final below = Rect.fromLTWH(
+        at.dx, at.dy + button.size.height + 10, button.size.width, 0);
+
+    final chosen = await showMenu<_ProfileAction>(
+      context: context,
+      position: RelativeRect.fromRect(below, Offset.zero & overlay.size),
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      elevation: 10,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      menuPadding: const EdgeInsets.all(6),
+      constraints: const BoxConstraints(minWidth: 180),
+      items: [
+        _item(_ProfileAction.profile, '👤', s.myProfile),
+        _item(_ProfileAction.signOut, '↩️', s.signOut),
+      ],
+    );
+    if (chosen == null) return;
+    switch (chosen) {
+      case _ProfileAction.profile:
+        navigator.push(MaterialPageRoute(
+          builder: (_) => role == AccountRole.dealer
+              ? const DealerPortalScreen()
+              : const FarmerAuthScreen(),
+        ));
+      case _ProfileAction.signOut:
+        await FirebaseAuth.instance.signOut();
+        if (context.mounted) showToast(context, s.signedOut);
+    }
+  }
+
+  PopupMenuItem<_ProfileAction> _item(
+      _ProfileAction value, String emoji, String label) {
+    return PopupMenuItem(
+      value: value,
+      height: 42,
+      padding: EdgeInsets.zero,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 16)),
+            const SizedBox(width: 10),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Color(0xFF2B1D10),
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+                letterSpacing: 0,
+              ),
+            ),
+          ],
         ),
       ),
     );

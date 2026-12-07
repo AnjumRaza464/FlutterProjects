@@ -21,8 +21,10 @@ import '../widgets/weather_card.dart';
 import 'about_screen.dart';
 import 'ask_cassia_screen.dart';
 import 'find_dealer_screen.dart';
+import 'legal_sheet.dart';
 import 'more_screen.dart';
 import 'product_sheet.dart';
+import 'season_guide_screen.dart';
 
 /// The landing screen, section for section as in the approved design: a
 /// greeting, the hero banner, quick actions, crops, spotlight and product
@@ -37,6 +39,7 @@ class HomeScreen extends StatefulWidget {
     super.key,
     required this.onOpenTab,
     this.onShopCrop,
+    this.onShopBrand,
     this.repository,
   });
 
@@ -46,6 +49,10 @@ class HomeScreen extends StatefulWidget {
 
   /// Opens the Shop showing one crop (by crop key).
   final void Function(String cropKey)? onShopCrop;
+
+  /// Opens the Shop filtered to one brand ("Cassia" / "Malapine"), from the
+  /// "Our brands" cards.
+  final void Function(String brand)? onShopBrand;
 
   /// Replaceable in tests; defaults to Firestore.
   final ProductRepository? repository;
@@ -78,6 +85,20 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openAbout() {
     Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => const AboutScreen()));
+  }
+
+  void _openSeasonGuide() {
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => SeasonGuideScreen(onShopCrop: _shopForCrop)));
+  }
+
+  /// A region's "Cassia seeds" shortcut: open the Shop filtered to that crop.
+  void _shopForCrop(String cropName) {
+    if (widget.onShopCrop != null) {
+      widget.onShopCrop!(cropName);
+    } else {
+      widget.onOpenTab(1);
+    }
   }
 
   void _ask(String question) {
@@ -155,6 +176,7 @@ class _HomeScreenState extends State<HomeScreen> {
             )),
 
             padded(const WeatherCard()),
+            padded(_GrowNow(onOpen: _openSeasonGuide)),
 
             if (favourites.isNotEmpty) ...[
               padded(SectionTitle(s.yourFavourites)),
@@ -212,7 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
             padded(SectionTitle(s.fromOurFields)),
             const _Fields(),
             padded(SectionTitle(s.ourBrands)),
-            padded(const _Brands()),
+            padded(_Brands(onOpenBrand: widget.onShopBrand)),
             padded(SectionTitle(s.howOrderingWorks)),
             padded(const _Steps()),
             padded(SectionTitle(s.questions)),
@@ -1044,6 +1066,63 @@ class _Promo extends StatelessWidget {
   }
 }
 
+// ------------------------------------------------------- what to grow now
+
+/// The "What to grow now" card: a shortcut to the Season Guide, where the
+/// grower picks their area to see which crops suit it this season.
+class _GrowNow extends StatelessWidget {
+  const _GrowNow({required this.onOpen});
+
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: GestureDetector(
+        onTap: onOpen,
+        child: Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(18, 18, 14, 18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: const LinearGradient(
+                colors: [AppColors.brown, Color(0xFF7A5230)]),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x334A2F1B),
+                  blurRadius: 20,
+                  offset: Offset(0, 8)),
+            ],
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('🌱 ${s.whatToGrowNow}',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 3),
+                    Text(s.whatToGrowNowBody,
+                        style: const TextStyle(
+                            color: Color(0xD9FFFFFF), fontSize: 13)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              PressButton(label: s.openLabel, dense: true, onTap: onOpen),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ----------------------------------------------------------- help sections
 
 class _Problems extends StatelessWidget {
@@ -1390,32 +1469,85 @@ class _Fields extends StatelessWidget {
 }
 
 /// The company's brand logos (Cassia Seed and Malapine) on light cards so
-/// they stay readable in both light and dark themes.
+/// they stay readable in both light and dark themes. Tapping one opens the
+/// Shop filtered to that brand.
 class _Brands extends StatelessWidget {
-  const _Brands();
+  const _Brands({this.onOpenBrand});
+
+  /// Opens the Shop filtered to the tapped brand. Null leaves the cards as
+  /// plain logos (e.g. in a preview with no Shop to open).
+  final void Function(String brand)? onOpenBrand;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final s = context.s;
 
-    Widget card(String asset) => Expanded(
-          child: Container(
-            height: 92,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFBF8F0),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: c.line),
+    Widget card(String asset, String brand) {
+      final clickable = onOpenBrand != null;
+
+      // Pure white, exactly as in the approved design: each logo sits on a
+      // clean white card (the logo's own white background blends in, with no
+      // inner box), with a soft drop shadow. Fixed white in both themes.
+      final content = Container(
+        height: 92,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x1F3A2A17), blurRadius: 12, offset: Offset(0, 5)),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Image.asset(asset, fit: BoxFit.contain),
             ),
-            child: Image.asset(asset, fit: BoxFit.contain),
+            // A small gold chevron in the top corner, as in the approved
+            // design: it marks the card as a shortcut you can tap. It points
+            // the way the language reads, so in Urdu it sits on the left and
+            // points left.
+            if (clickable)
+              PositionedDirectional(
+                top: 8,
+                end: 10,
+                child: Icon(
+                  s.isRtl ? Icons.chevron_left : Icons.chevron_right,
+                  size: 20,
+                  color: const Color(0xFFA37D2C),
+                ),
+              ),
+          ],
+        ),
+      );
+
+      return Expanded(
+        child: Semantics(
+          button: clickable,
+          label: s.shopBrand(brand),
+          // A plain tap with no hover tint or ripple on the card, as the
+          // design asks: the card looks the same whether or not the mouse is
+          // over it, and only a click takes you to that brand's shop. The
+          // pointer cursor still shows, on the web, that it is clickable.
+          child: MouseRegion(
+            cursor: clickable ? SystemMouseCursors.click : MouseCursor.defer,
+            child: GestureDetector(
+              onTap: clickable ? () => onOpenBrand!(brand) : null,
+              child: content,
+            ),
           ),
-        );
+        ),
+      );
+    }
 
     return Row(
       children: [
-        card('assets/brand/logo.png'),
+        card('assets/brand/logo.png', Product.brandCassia),
         const SizedBox(width: 12),
-        card('assets/brand/malapine.webp'),
+        card('assets/brand/malapine.webp', Product.brandMalapine),
       ],
     );
   }
@@ -1536,10 +1668,45 @@ class _Footer extends StatelessWidget {
                 Text(s.reachAllPakistan,
                     style: const TextStyle(
                         color: Color(0x99FFFFFF), fontSize: 11)),
+                const SizedBox(height: 10),
+                // The legal pages, opened in a sliding sheet. Each link goes
+                // straight to its own tab; the reader can switch inside.
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _legalLink(context, s.privacyPolicy,
+                        () => showLegalSheet(context)),
+                    const Text('  ·  ',
+                        style: TextStyle(color: Color(0x99FFFFFF), fontSize: 12)),
+                    _legalLink(context, s.termsConditions,
+                        () => showLegalSheet(context, terms: true)),
+                  ],
+                ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// An underlined footer link in the gold highlight colour.
+  Widget _legalLink(BuildContext context, String label, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: Color(0xFFF1D98F),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            decoration: TextDecoration.underline,
+            decorationColor: Color(0x66F1D98F),
+          ),
+        ),
       ),
     );
   }

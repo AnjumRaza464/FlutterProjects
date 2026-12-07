@@ -459,12 +459,26 @@ class _DealerDashboard extends StatelessWidget {
             const SizedBox(height: 18),
             if (account == null)
               const _Spinner()
-            else if (account.isPending)
-              _notice(context, '⏳', s.applicationPending)
-            else if (account.status == DealerStatus.rejected)
-              _notice(context, '⚠️', s.applicationRejected)
-            else
-              ..._ledger(context, s, account),
+            else ...[
+              if (account.isPending)
+                _notice(context, '⏳', s.applicationPending)
+              else if (account.status == DealerStatus.rejected)
+                _notice(context, '⚠️', s.applicationRejected)
+              else
+                ..._ledger(context, s, account),
+              const SizedBox(height: 18),
+              // The details the dealer entered when they applied — the dealer
+              // side of "see everything you put in". All read-only: changes to
+              // a listed dealer go through the company (the rules keep the
+              // ledger and directory admin-only).
+              _detailsCard(context, s, account),
+              const SizedBox(height: 14),
+              BlockButton(
+                label: s.changePassword,
+                outlined: true,
+                onTap: () => _changePassword(context),
+              ),
+            ],
             const SizedBox(height: 26),
             BlockButton(
               label: s.signOut,
@@ -528,6 +542,74 @@ class _DealerDashboard extends StatelessWidget {
         ),
       ),
     ];
+  }
+
+  Future<void> _changePassword(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ChangePasswordSheet(service: service),
+    );
+  }
+
+  /// The details the dealer entered when they applied (read-only). The owner
+  /// and business name are already in the hero above, so this fills in the
+  /// rest. Empty fields are left out.
+  Widget _detailsCard(BuildContext context, AppStrings s, DealerAccount a) {
+    final c = context.colors;
+    final rows = <(String, String, String)>[
+      ('📱', s.mobileNumber, a.phone),
+      ('📍', s.myDistrict, a.district),
+      ('🏙️', s.cityTown, a.city),
+      ('🧭', s.shopAddress, a.shopAddress),
+      ('🌱', s.productsYouSell, a.products),
+      ('📝', s.notesLabel, a.notes),
+    ].where((r) => r.$3.trim().isNotEmpty).toList();
+    if (rows.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: c.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(s.myDetails,
+              style: TextStyle(
+                  color: c.muted, fontSize: 12, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          for (final row in rows) _detailRow(context, row.$1, row.$2, row.$3),
+        ],
+      ),
+    );
+  }
+
+  Widget _detailRow(
+      BuildContext context, String emoji, String label, String value) {
+    final c = context.colors;
+    final s = context.s;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(emoji, style: const TextStyle(fontSize: 16)),
+          const SizedBox(width: 12),
+          Text(label, style: TextStyle(color: c.muted, fontSize: 13)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(s.data(value),
+                textAlign: TextAlign.end,
+                style: TextStyle(color: c.ink, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _notice(BuildContext context, String emoji, String text) {
@@ -660,6 +742,145 @@ class _StatCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(label, style: TextStyle(color: c.muted, fontSize: 12)),
         ],
+      ),
+    );
+  }
+}
+
+// --------------------------------------------------------- change password
+
+class _ChangePasswordSheet extends StatefulWidget {
+  const _ChangePasswordSheet({required this.service});
+
+  final DealerAuthService service;
+
+  @override
+  State<_ChangePasswordSheet> createState() => _ChangePasswordSheetState();
+}
+
+class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
+  final _current = TextEditingController();
+  final _next = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _next.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final s = context.s;
+    final current = _current.text;
+    final next = _next.text;
+    if (current.isEmpty) {
+      setState(() => _error = s.somethingWentWrong);
+      return;
+    }
+    if (next.length < 8) {
+      setState(() => _error = s.passwordTooShort);
+      return;
+    }
+    if (_confirm.text != next) {
+      setState(() => _error = s.passwordsDontMatch);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.service
+          .changePassword(currentPassword: current, newPassword: next);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      showToast(context, s.passwordChanged);
+    } on AccountException catch (e) {
+      if (mounted) {
+        setState(() => _error = e.error == AccountError.wrongCredentials
+            ? s.currentPasswordWrong
+            : s.somethingWentWrong);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final c = context.colors;
+    final insets = MediaQuery.viewInsetsOf(context).bottom;
+    final under = MediaQuery.paddingOf(context).bottom;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: insets),
+      child: Container(
+        decoration: BoxDecoration(
+          color: c.background,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: EdgeInsets.fromLTRB(18, 10, 18, under + 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 5,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: c.line,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            Text(s.changePassword,
+                style: TextStyle(
+                    color: c.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(s.changePasswordHint,
+                style: TextStyle(color: c.muted, fontSize: 13)),
+            const SizedBox(height: 18),
+            AccountField(
+              label: s.currentPassword,
+              controller: _current,
+              hint: s.yourPassword,
+              leading: '🔒',
+              obscure: true,
+            ),
+            const SizedBox(height: 14),
+            AccountField(
+              label: s.newPassword,
+              controller: _next,
+              hint: s.atLeast8,
+              leading: '🔑',
+              obscure: true,
+            ),
+            const SizedBox(height: 14),
+            AccountField(
+              label: s.confirmPassword,
+              controller: _confirm,
+              hint: s.repeatPassword,
+              leading: '🔑',
+              obscure: true,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 14),
+              _ErrorText(_error!),
+            ],
+            const SizedBox(height: 20),
+            if (_busy)
+              const _Spinner()
+            else
+              BlockButton(label: s.changePassword, onTap: _submit),
+          ],
+        ),
       ),
     );
   }

@@ -81,6 +81,59 @@ class FarmerAuthService {
 
   Future<void> signOut() => _auth.signOut();
 
+  /// Saves the farmer's edited profile (everything but the phone number, which
+  /// is their login identity and can't change here). Merged, so a field the
+  /// farmer leaves blank doesn't wipe the rest of the document.
+  Future<void> updateProfile({
+    required String uid,
+    required String name,
+    required String district,
+    required String town,
+    required String village,
+    required List<String> crops,
+  }) async {
+    try {
+      await _farmers.doc(uid).set({
+        'name': name,
+        'district': district,
+        'town': town,
+        'village': village,
+        'crops': crops,
+      }, SetOptions(merge: true));
+      final user = _auth.currentUser;
+      if (user != null && name.isNotEmpty) {
+        await user.updateDisplayName(name);
+      }
+    } catch (_) {
+      throw const AccountException(AccountError.other);
+    }
+  }
+
+  /// Changes the farmer's secret number (their Firebase password). Firebase
+  /// asks the farmer to have signed in recently, so we first re-confirm the
+  /// current PIN, then set the new one. A wrong current PIN surfaces as
+  /// [AccountError.wrongCredentials].
+  Future<void> changePin({
+    required String currentPin,
+    required String newPin,
+  }) async {
+    final user = _auth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null) {
+      throw const AccountException(AccountError.other);
+    }
+    try {
+      final cred =
+          EmailAuthProvider.credential(email: email, password: currentPin);
+      await user.reauthenticateWithCredential(cred);
+      await user.updatePassword(newPin);
+    } on FirebaseAuthException catch (e) {
+      throw AccountException(_mapSignIn(e.code));
+    } catch (_) {
+      throw const AccountException(AccountError.other);
+    }
+  }
+
   /// Updates just the farmer's location, so a farmer who registered before
   /// these fields existed (or who skipped them) can set their district and
   /// town from the Find a Dealer screen and get matched to nearby dealers.

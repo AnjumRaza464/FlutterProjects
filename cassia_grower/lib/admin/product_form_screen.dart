@@ -37,6 +37,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   late final TextEditingController _printedInfo;
   late final TextEditingController _features;
 
+  /// Which brand this product is sold under (Cassia / Malapine). Chosen with
+  /// the segmented control; it drives the "Our brands" shortcuts on Home.
+  late String _brand;
+
   late bool _available;
   late bool _isNew;
 
@@ -61,6 +65,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _brandLine = TextEditingController(text: p?.brandLine ?? '');
     _printedInfo = TextEditingController(text: p?.printedInfo ?? '');
     _features = TextEditingController(text: (p?.features ?? []).join('\n'));
+    _brand = p?.brand ?? Product.brandCassia;
     _available = p?.available ?? true;
     _isNew = p?.isNew ?? false;
 
@@ -145,6 +150,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         type: _type.text.trim(),
         packSize: _packSize.text.trim(),
         brandLine: _brandLine.text.trim(),
+        brand: _brand,
         printedInfo: _printedInfo.text.trim(),
         imageUrl: imageUrl,
         imageUrls: imageUrls,
@@ -193,6 +199,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 const SizedBox(height: 18),
                 _field(_name, 'Name *', required: true),
                 _field(_crop, 'Crop *', required: true),
+                _brandSelector(),
                 _field(_type, 'Type (e.g. Hybrid / Selection)'),
                 _field(_packSize, 'Pack size (e.g. 10 g)'),
                 _field(_brandLine, 'Sub-brand (optional)'),
@@ -362,6 +369,64 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   Widget _imgPlaceholder() => const Center(
         child: Icon(Icons.image_outlined, size: 32, color: AppColors.muted),
       );
+
+  /// Which brand the product is categorised under. Drives the "Our brands"
+  /// cards on the farmer app's home screen: tapping Cassia / Malapine there
+  /// opens the shop filtered to that brand.
+  Widget _brandSelector() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.sell_outlined, size: 18, color: AppColors.green),
+              SizedBox(width: 6),
+              Text('Brand *',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700, color: AppColors.ink)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(
+                    value: Product.brandCassia,
+                    label: Text('Cassia'),
+                    icon: Icon(Icons.eco_outlined)),
+                ButtonSegment(
+                    value: Product.brandMalapine,
+                    label: Text('Malapine'),
+                    icon: Icon(Icons.spa_outlined)),
+              ],
+              selected: {_brand},
+              onSelectionChanged: (selection) =>
+                  setState(() => _brand = selection.first),
+              style: ButtonStyle(
+                backgroundColor: WidgetStateProperty.resolveWith((states) =>
+                    states.contains(WidgetState.selected)
+                        ? AppColors.green
+                        : null),
+                foregroundColor: WidgetStateProperty.resolveWith((states) =>
+                    states.contains(WidgetState.selected)
+                        ? Colors.white
+                        : AppColors.ink),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Which brand this product belongs to. It appears under "Our '
+            'brands" on the home screen and filters the shop.',
+            style: TextStyle(fontSize: 11, color: AppColors.muted),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _field(
     TextEditingController c,

@@ -23,16 +23,26 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Orders: the farmer app (not signed in) may only CREATE a new order,
-    // with a sane shape. It can never read, change or delete orders.
-    // Admins can read, update and delete them.
+    // Orders: anyone may CREATE a new order with a sane shape (the farmer app
+    // can order without signing in). An order placed while signed in is
+    // stamped with `uid`, and that id must be the caller's own — so nobody can
+    // file an order under someone else's name.
+    //
+    // A signed-in farmer may READ an order that carries their own `uid` (this
+    // powers "My orders" in their profile). Only admins may update or delete,
+    // or read orders placed by others / while signed out.
     match /orders/{id} {
       allow create: if request.resource.data.status == 'new'
                     && request.resource.data.customer is map
                     && request.resource.data.items is list
                     && request.resource.data.items.size() > 0
-                    && request.resource.data.items.size() <= 100;
-      allow read, update, delete: if isAdmin();
+                    && request.resource.data.items.size() <= 100
+                    && (!('uid' in request.resource.data)
+                        || (isSignedIn()
+                            && request.resource.data.uid == request.auth.uid));
+      allow read: if isAdmin()
+                  || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow update, delete: if isAdmin();
     }
 
     // The admin / staff list. A signed-in user may read only their own entry

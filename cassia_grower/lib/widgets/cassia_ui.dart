@@ -25,40 +25,53 @@ BoxDecoration raisedBox(BuildContext context, {double radius = 20}) {
   );
 }
 
-/// The Cassia Seed logo. The artwork has a white background, so it always
-/// sits on a white chip — in dark mode too.
+/// The Cassia Seed logo.
+///
+/// The default form sits on a white chip — the full-colour artwork
+/// (`logo.png`) has a white background, so the chip keeps it readable even on
+/// dark surfaces (the splash and the footer). [CassiaLogo.bare] instead draws
+/// the cut-out artwork (`logo_clear.png`, white background made transparent)
+/// with no chip, for the header, which already sits on a light cream surface.
 class CassiaLogo extends StatelessWidget {
-  const CassiaLogo({super.key, this.height = 46});
+  const CassiaLogo({super.key, this.height = 46}) : bare = false;
+
+  /// The logo with its white background removed and no chip behind it.
+  const CassiaLogo.bare({super.key, this.height = 46}) : bare = true;
 
   final double height;
+  final bool bare;
 
   @override
   Widget build(BuildContext context) {
+    final image = Image.asset(
+      bare ? 'assets/brand/logo_clear.png' : 'assets/brand/logo.png',
+      height: height,
+      fit: BoxFit.contain,
+      // Where the artwork can't load, the name stands in for it.
+      errorBuilder: (context, error, stack) => SizedBox(
+        height: height,
+        child: const Center(
+          child: Text(
+            'Cassia Seed',
+            style: TextStyle(
+              color: AppColors.green,
+              fontWeight: FontWeight.w800,
+              fontSize: 18,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (bare) return image;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Image.asset(
-        'assets/brand/logo.png',
-        height: height,
-        fit: BoxFit.contain,
-        // Where the artwork can't load, the name stands in for it.
-        errorBuilder: (context, error, stack) => SizedBox(
-          height: height,
-          child: const Center(
-            child: Text(
-              'Cassia Seed',
-              style: TextStyle(
-                color: AppColors.green,
-                fontWeight: FontWeight.w800,
-                fontSize: 18,
-              ),
-            ),
-          ),
-        ),
-      ),
+      child: image,
     );
   }
 }

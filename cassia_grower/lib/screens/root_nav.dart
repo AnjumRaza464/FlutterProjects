@@ -12,7 +12,6 @@ import 'ask_cassia_screen.dart';
 import 'cart_screen.dart';
 import 'crop_doctor_screen.dart';
 import 'home_screen.dart';
-import 'more_screen.dart';
 import 'shop_screen.dart';
 
 /// The app shell, laid out as in the approved design: the white logo header
@@ -37,9 +36,13 @@ class _RootNavState extends State<RootNav> {
   /// The crop Home asked the Shop to show (from "Shop by Crop").
   final _shopCrop = ValueNotifier<String?>(null);
 
+  /// The brand Home asked the Shop to show (from "Our brands").
+  final _shopBrand = ValueNotifier<String?>(null);
+
   @override
   void dispose() {
     _shopCrop.dispose();
+    _shopBrand.dispose();
     super.dispose();
   }
 
@@ -76,14 +79,17 @@ class _RootNavState extends State<RootNav> {
     });
   }
 
-  /// The header's profile button: settings, support and company details.
-  void _openMore() {
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const MoreScreen()));
-  }
-
   void _shopFor(String cropKey) {
     _shopCrop.value = cropKey;
+    _openTab(1);
+  }
+
+  /// A tap on an "Our brands" card on Home: open the Shop filtered to that
+  /// brand (Cassia or Malapine). Re-selecting the same brand re-applies the
+  /// filter — the brief null makes the notifier fire again.
+  void _shopForBrand(String brand) {
+    _shopBrand.value = null;
+    _shopBrand.value = brand;
     _openTab(1);
   }
 
@@ -94,12 +100,14 @@ class _RootNavState extends State<RootNav> {
       HomeScreen(
         onOpenTab: _openTab,
         onShopCrop: _shopFor,
+        onShopBrand: _shopForBrand,
         repository: widget.repository,
       ),
       ShopScreen(
         embedded: true,
         repository: widget.repository,
         cropRequest: _shopCrop,
+        brandRequest: _shopBrand,
       ),
       const CropDoctorScreen(embedded: true),
       const AskCassiaScreen(embedded: true),
@@ -112,7 +120,6 @@ class _RootNavState extends State<RootNav> {
       appBar: CassiaHeader(
         // Home is where the app starts: there is nothing to go back to.
         onBack: _index == 0 ? null : _back,
-        onProfile: _openMore,
       ),
       body: IndexedStack(index: _index, children: pages),
       bottomNavigationBar: _NavBar(
