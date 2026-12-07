@@ -440,22 +440,24 @@ class _FarmerFormsState extends State<_FarmerForms> {
         );
       case 7:
       default:
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
+        return ChoiceChipsField(
+          label: '',
+          hint: s.cropsHint,
+          choices: [
             for (final crop in kCropChoices)
-              _CropChip(
-                label: '${crop.emoji} ${rtl ? crop.ur : crop.en}',
-                selected: _crops.contains(crop.en),
-                onTap: () => setState(() {
-                  _crops.contains(crop.en)
-                      ? _crops.remove(crop.en)
-                      : _crops.add(crop.en);
-                  _error = null;
-                }),
-              ),
+              (value: crop.en, label: '${crop.emoji} ${rtl ? crop.ur : crop.en}'),
           ],
+          selected: _crops,
+          onToggle: (value) => setState(() {
+            _crops.contains(value) ? _crops.remove(value) : _crops.add(value);
+            _error = null;
+          }),
+          addHint: s.addCropHint,
+          addLabel: s.addLabel,
+          onAddCustom: (value) => setState(() {
+            _crops.add(value);
+            _error = null;
+          }),
         );
     }
   }
@@ -502,41 +504,6 @@ class _Progress extends StatelessWidget {
           if (i < total - 1) const SizedBox(width: 5),
         ],
       ],
-    );
-  }
-}
-
-class _CropChip extends StatelessWidget {
-  const _CropChip(
-      {required this.label, required this.selected, required this.onTap});
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          color: selected ? c.green : c.background,
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: selected ? c.green : c.line),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? Colors.white : c.ink,
-            fontWeight: FontWeight.w700,
-            fontSize: 13,
-            letterSpacing: 0,
-          ),
-        ),
-      ),
     );
   }
 }

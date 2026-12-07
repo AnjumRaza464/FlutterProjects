@@ -270,6 +270,248 @@ class _AccountFieldState extends State<AccountField> {
   }
 }
 
+/// One option in a [ChoiceChipsField]: the stored [value] and the [label]
+/// shown on the pill (usually an emoji plus a name).
+typedef ChipChoice = ({String value, String label});
+
+/// A labelled multi-select that reads like the farmer's crop picker: a label
+/// above a wrap of tappable pills the user chooses from instead of typing.
+/// Used for the dealer's "products you sell", so a dealer gets the same
+/// suggest-and-tap experience a farmer gets for their crops.
+///
+/// When [onAddCustom] is given, a small "type your own" row appears under the
+/// pills so the dealer can add a product that isn't in the suggestions; each
+/// such custom value shows as its own removable pill.
+class ChoiceChipsField extends StatefulWidget {
+  const ChoiceChipsField({
+    super.key,
+    required this.label,
+    required this.choices,
+    required this.selected,
+    required this.onToggle,
+    this.hint = '',
+    this.onAddCustom,
+    this.addHint = '',
+    this.addLabel = '',
+  });
+
+  final String label;
+  final List<ChipChoice> choices;
+
+  /// The chosen values. A pill is highlighted when its value is in here.
+  final Set<String> selected;
+
+  /// Called with a choice's value when its pill is tapped (toggle add/remove).
+  final ValueChanged<String> onToggle;
+  final String hint;
+
+  /// When non-null, shows an input + button to add a free-typed product; the
+  /// callback receives the trimmed custom value.
+  final ValueChanged<String>? onAddCustom;
+
+  /// Placeholder and button text for the custom-add row (ignored when
+  /// [onAddCustom] is null).
+  final String addHint;
+  final String addLabel;
+
+  @override
+  State<ChoiceChipsField> createState() => _ChoiceChipsFieldState();
+}
+
+class _ChoiceChipsFieldState extends State<ChoiceChipsField> {
+  final _custom = TextEditingController();
+
+  @override
+  void dispose() {
+    _custom.dispose();
+    super.dispose();
+  }
+
+  void _add() {
+    final value = _custom.text.trim();
+    if (value.isEmpty) return;
+    widget.onAddCustom?.call(value);
+    _custom.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    // Suggestion values, so a value the dealer also typed isn't drawn twice.
+    final known = {for (final ch in widget.choices) ch.value};
+    // Values the dealer typed themselves — shown as their own removable pills.
+    final custom = widget.selected.where((v) => !known.contains(v)).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.label.isNotEmpty)
+          Text(
+            widget.label,
+            style: TextStyle(
+              color: c.ink,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        if (widget.hint.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(widget.hint, style: TextStyle(color: c.muted, fontSize: 12)),
+        ],
+        const SizedBox(height: 9),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final choice in widget.choices)
+              SelectableChip(
+                label: choice.label,
+                selected: widget.selected.contains(choice.value),
+                onTap: () => widget.onToggle(choice.value),
+              ),
+            for (final value in custom)
+              SelectableChip(
+                label: '🌱 $value',
+                selected: true,
+                onTap: () => widget.onToggle(value),
+                onRemove: () => widget.onToggle(value),
+              ),
+          ],
+        ),
+        if (widget.onAddCustom != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            decoration: BoxDecoration(
+              color: c.background,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: c.line),
+            ),
+            padding: const EdgeInsets.only(left: 14, right: 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _custom,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _add(),
+                    style: TextStyle(
+                      color: c.ink,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0,
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      hintText: widget.addHint,
+                      hintStyle: TextStyle(
+                        color: c.muted,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: _add,
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: c.green,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      widget.addLabel,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A single rounded pill that fills with the brand green when [selected].
+/// When [onRemove] is given, a small ✕ badge appears at the end (used on
+/// custom, typed-in values so they can be taken off again).
+class SelectableChip extends StatelessWidget {
+  const SelectableChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.onRemove,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        padding: EdgeInsets.only(
+          left: 14,
+          right: onRemove == null ? 14 : 8,
+          top: 9,
+          bottom: 9,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? c.green : c.background,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: selected ? c.green : c.line),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: selected ? Colors.white : c.ink,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                letterSpacing: 0,
+              ),
+            ),
+            if (onRemove != null) ...[
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: onRemove,
+                child: Container(
+                  width: 18,
+                  height: 18,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: Color(0x3AFFFFFF),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.close, size: 12, color: Colors.white),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The small padlock line under a form, plus a "Back to farmer app" link for
 /// the dealer portal.
 class AccountFootnote extends StatelessWidget {

@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/crop_choices.dart';
 import '../../l10n/app_strings.dart';
 import '../../models/dealer_account.dart';
 import '../../services/account_exception.dart';
@@ -68,8 +69,12 @@ class _DealerFormsState extends State<_DealerForms> {
   final _business = TextEditingController();
   final _city = TextEditingController();
   final _address = TextEditingController();
-  final _products = TextEditingController();
   final _notes = TextEditingController();
+
+  /// Products the dealer sells, chosen from the shared crop/seed list by
+  /// tapping pills — the same suggest-and-select a farmer gets for their crops,
+  /// so what a dealer lists matches the names farmers search by.
+  final _products = <String>{};
 
   /// Chosen from the shared district list (not typed), so it matches a
   /// farmer's district exactly when they search in Find a Dealer.
@@ -87,7 +92,6 @@ class _DealerFormsState extends State<_DealerForms> {
       _business,
       _city,
       _address,
-      _products,
       _notes,
     ]) {
       c.dispose();
@@ -185,7 +189,7 @@ class _DealerFormsState extends State<_DealerForms> {
         city: _city.text.trim(),
         district: _district,
         shopAddress: _address.text.trim(),
-        products: _products.text.trim(),
+        products: _products.join(', '),
         notes: _notes.text.trim(),
       );
       // On success the StreamBuilder swaps to the dashboard (pending state).
@@ -358,11 +362,30 @@ class _DealerFormsState extends State<_DealerForms> {
               leading: '🧭',
               maxLines: 2),
           const SizedBox(height: 14),
-          AccountField(
-              label: s.productsYouSell,
-              controller: _products,
-              leading: '🌱',
-              maxLines: 2),
+          ChoiceChipsField(
+            label: s.productsYouSell,
+            hint: s.productsHint,
+            choices: [
+              for (final crop in kCropChoices)
+                (
+                  value: crop.en,
+                  label: '${crop.emoji} ${s.isRtl ? crop.ur : crop.en}',
+                ),
+            ],
+            selected: _products,
+            onToggle: (value) => setState(() {
+              _products.contains(value)
+                  ? _products.remove(value)
+                  : _products.add(value);
+              _error = null;
+            }),
+            addHint: s.addProductHint,
+            addLabel: s.addLabel,
+            onAddCustom: (value) => setState(() {
+              _products.add(value);
+              _error = null;
+            }),
+          ),
           const SizedBox(height: 14),
           AccountField(
               label: s.notesOptional,
