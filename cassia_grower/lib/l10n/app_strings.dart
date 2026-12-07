@@ -3194,6 +3194,54 @@ class AppStrings {
   String get passwordChanged =>
       _t('Password changed.', 'پاس ورڈ تبدیل ہو گیا۔');
 
+  // Ordering from a dealer: the button in Find a Dealer, the "ordering from"
+  // banner in the cart and checkout, the sent screen, and the dealer's own
+  // list of orders. Regional languages fall back to the Urdu wording.
+  String get orderFromThisDealer =>
+      _t('Order from this dealer', 'اس ڈیلر سے آرڈر کریں');
+  String dealerChosenToast(String name) => _t(
+      'Your order will go to ${data(name)}. Add seeds from the Shop, then '
+          'continue to send it.',
+      'آپ کا آرڈر ${data(name)} کو جائے گا۔ دکان سے بیج شامل کریں، پھر '
+          'بھیجنے کے لیے آگے بڑھیں۔');
+  String get orderingFrom => _t('Ordering from', 'آرڈر اس ڈیلر سے');
+  String get cassiaSeedDealer => _t('Cassia Seed dealer', 'کیسیا سیڈ ڈیلر');
+  String get sendToCassiaInstead =>
+      _t('Send to Cassia Seed instead', 'بجائے کیسیا سیڈ کو بھیجیں');
+  String checkoutInfoDealer(String name) => _t(
+      'Your order and these details go to ${data(name)}, a Cassia Seed '
+          'dealer. WhatsApp will open with your order — press send there, '
+          'and the dealer will reply with the price.',
+      'آپ کا آرڈر اور یہ تفصیلات کیسیا سیڈ کے ڈیلر ${data(name)} کو جائیں '
+          'گی۔ واٹس ایپ آپ کے آرڈر کے ساتھ کھلے گا — وہاں سینڈ دبائیں، ڈیلر '
+          'قیمت کے ساتھ جواب دے گا۔');
+  String whatsAppOpenedBodyDealer(String name) => _t(
+      'WhatsApp opened with your order written out. Press send there to '
+          'complete it. ${data(name)} will reply with the price and '
+          'availability.',
+      'واٹس ایپ آپ کے آرڈر کے ساتھ کھل گیا ہے۔ آرڈر مکمل کرنے کے لیے وہاں '
+          'سینڈ دبائیں۔ ${data(name)} قیمت اور دستیابی کے ساتھ جواب دے گا۔');
+  String orderReceivedBodyDealer(
+          String customerPhone, String dealerName, String dealerPhone) =>
+      _t(
+          'WhatsApp could not be opened on this phone, but your order reached '
+              '${data(dealerName)}. They will contact you on $customerPhone.'
+              '${dealerPhone.isEmpty ? '' : ' You can also call $dealerPhone.'}',
+          'اس فون پر واٹس ایپ نہیں کھل سکا، لیکن آپ کا آرڈر ${data(dealerName)} '
+              'تک پہنچ گیا ہے۔ وہ آپ سے ${_ltr(customerPhone)} پر رابطہ کریں '
+              'گے۔${dealerPhone.isEmpty ? '' : ' آپ ${_ltr(dealerPhone)} پر کال بھی کر سکتے ہیں۔'}');
+  String viaDealer(String name) => _t('Via ${data(name)}', '${data(name)} کے ذریعے');
+  String get ordersFromFarmers => _t('Orders from farmers', 'کسانوں کے آرڈرز');
+  String get noDealerOrdersHint => _t(
+      'Orders farmers place with your shop in the app will show here.',
+      'کسان ایپ میں آپ کی دکان کو جو آرڈر دیں گے وہ یہاں نظر آئیں گے۔');
+  String get changeStatus => _t('Change status', 'حالت تبدیل کریں');
+  String markAs(String status) => _t('Mark as $status', '$status نشان زد کریں');
+  String get orderUpdated => _t('Order updated.', 'آرڈر اپ ڈیٹ ہو گیا۔');
+  String get couldNotUpdateOrder => _t(
+      'Could not update the order. Please try again.',
+      'آرڈر اپ ڈیٹ نہیں ہو سکا۔ براہِ کرم دوبارہ کوشش کریں۔');
+
   /// How much space the name uses in a short greeting, e.g. "Hi, Ali".
   String hiName(String name) =>
       _t('Hi, ', 'ہیلو، ', sd: 'هيلو، ', pa: 'ہیلو، ', ps: 'سلام، ', bal: 'هیلو، ') +

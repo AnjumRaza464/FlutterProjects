@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/crop_choices.dart';
+import '../../data/order_repository.dart';
 import '../../l10n/app_strings.dart';
 import '../../models/dealer_account.dart';
 import '../../services/account_exception.dart';
@@ -13,15 +14,20 @@ import '../../widgets/account_field.dart';
 import '../../widgets/cassia_header.dart';
 import '../../widgets/cassia_ui.dart';
 import '../../widgets/district_picker.dart';
+import 'dealer_orders_section.dart';
 
 /// The dealer side: sign in or apply for a dealership, and — once signed in —
 /// the dealer's dashboard with their ledger, tier and awards (all read-only,
-/// set by the company). Reached from the "Dealership" card on Home.
+/// set by the company) and the orders farmers have placed with them. Reached
+/// from the "Dealership" card on Home.
 class DealerPortalScreen extends StatelessWidget {
-  const DealerPortalScreen({super.key, this.service});
+  const DealerPortalScreen({super.key, this.service, this.orders});
 
   /// Replaceable in tests; defaults to a Firebase-backed service.
   final DealerAuthService? service;
+
+  /// Replaceable in tests; defaults to a Firebase-backed repository.
+  final OrderRepository? orders;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +39,8 @@ class DealerPortalScreen extends StatelessWidget {
         builder: (context, snapshot) {
           final user = snapshot.data;
           if (CassiaAccounts.roleOf(user) == AccountRole.dealer) {
-            return _DealerDashboard(uid: user!.uid, service: auth);
+            return _DealerDashboard(
+                uid: user!.uid, service: auth, orders: orders);
           }
           return _DealerForms(service: auth);
         },
@@ -422,10 +429,12 @@ class _DealerFormsState extends State<_DealerForms> {
 // ----------------------------------------------------------- dashboard
 
 class _DealerDashboard extends StatelessWidget {
-  const _DealerDashboard({required this.uid, required this.service});
+  const _DealerDashboard(
+      {required this.uid, required this.service, this.orders});
 
   final String uid;
   final DealerAuthService service;
+  final OrderRepository? orders;
 
   @override
   Widget build(BuildContext context) {
@@ -487,8 +496,14 @@ class _DealerDashboard extends StatelessWidget {
                 _notice(context, '⏳', s.applicationPending)
               else if (account.status == DealerStatus.rejected)
                 _notice(context, '⚠️', s.applicationRejected)
-              else
+              else ...[
                 ..._ledger(context, s, account),
+                // Orders farmers placed with this shop in Find a Dealer. Only
+                // an approved dealer is listed there, so only one can have any.
+                const SizedBox(height: 8),
+                SectionTitle(s.ordersFromFarmers),
+                DealerOrdersSection(uid: uid, orders: orders),
+              ],
               const SizedBox(height: 18),
               // The details the dealer entered when they applied — the dealer
               // side of "see everything you put in". All read-only: changes to

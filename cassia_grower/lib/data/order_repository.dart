@@ -6,11 +6,13 @@ import '../models/seed_order.dart';
 import '../services/account_service.dart';
 
 /// Writes order requests to the Firestore `orders` collection, and reads back
-/// the signed-in farmer's own orders for their profile.
+/// the signed-in farmer's own orders for their profile, or the orders placed
+/// with the signed-in dealer for their dashboard.
 ///
-/// The admin web panel is what reads every order and updates their status
-/// (see OrderAdminService); here a farmer may only create an order and read
-/// the ones stamped with their own id.
+/// The admin web panel is what reads every order (see OrderAdminService);
+/// here a farmer may only create an order and read the ones stamped with
+/// their own id, and a dealer may read and update the status of the orders
+/// that carry their `dealerUid`. The Firestore rules enforce both.
 class OrderRepository {
   // Public names (not `this._firestore`) so tests in another library can pass
   // fakes; the initializing-formal lint would force a private parameter name.
@@ -50,11 +52,29 @@ class OrderRepository {
   /// change made in the admin panel shows up without reopening the profile.
   ///
   /// Sorted on the device (not with `orderBy`) so the query needs no composite
-  /// index — a farmer only ever has a handful of orders.
-  Stream<List<AdminOrder>> watchForFarmer(String uid) {
+  /// index — a farmer, or a dealer, only ever has a modest number of orders.
+  Stream<List<AdminOrder>> watchForFarmer(String uid) =>
+      _watchWhere('uid', uid);
+
+  /// The orders farmers placed with the signed-in dealer, newest first, kept
+  /// live so a new order shows up while the dealer has the app open.
+  Stream<List<AdminOrder>> watchForDealer(String dealerUid) =>
+      _watchWhere('dealerUid', dealerUid);
+
+  /// A dealer marking one of their orders confirmed, delivered or cancelled.
+  /// The rules let a dealer change only the status of an order that carries
+  /// their own `dealerUid`.
+  Future<void> setStatus(String id, OrderStatus status) {
+    return _db.collection('orders').doc(id).update({
+      'status': status.value,
+      'statusUpdatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Stream<List<AdminOrder>> _watchWhere(String field, String value) {
     return _db
         .collection('orders')
-        .where('uid', isEqualTo: uid)
+        .where(field, isEqualTo: value)
         .snapshots()
         .map((snap) {
       final orders = [

@@ -180,6 +180,49 @@ void main() {
 
       expect(ref, matches(RegExp(r'^CS-261121-[2-9A-HJ-NP-Z]{4}$')));
     });
+
+    group('placed with a dealer', () {
+      const viaDealer = SeedOrder(
+        ref: 'CS-1',
+        customer: CustomerDetails(name: 'Ali', phone: '0300 1234567', city: 'C'),
+        items: [CartItem(productId: 'okra', name: 'Green Okra')],
+        dealer: OrderDealer(
+            uid: 'dealer-1',
+            name: 'Hyd Seeds',
+            phone: '0300 9999999',
+            place: 'Tando Jam · Hyderabad'),
+      );
+
+      test('the document carries the dealer id at the top level', () {
+        final map = viaDealer.toMap();
+
+        // `dealerUid` is what the dealer's list queries and the rules check;
+        // the `dealer` map is just for display.
+        expect(map['dealerUid'], 'dealer-1');
+        expect(map['dealer'], {
+          'uid': 'dealer-1',
+          'name': 'Hyd Seeds',
+          'phone': '0300 9999999',
+          'place': 'Tando Jam · Hyderabad',
+        });
+      });
+
+      test('a direct order has no dealer fields at all', () {
+        final map = order.toMap();
+
+        expect(map.containsKey('dealerUid'), isFalse);
+        expect(map.containsKey('dealer'), isFalse);
+      });
+
+      test('the WhatsApp message is addressed to the dealer\'s shop', () {
+        expect(
+          viaDealer.toWhatsAppMessage(),
+          startsWith('Assalam-o-Alaikum! I found your shop (Hyd Seeds) on '
+              'the Cassia Seed app and would like to place an order.'),
+        );
+        expect(viaDealer.toWhatsAppMessage(), contains('Order no: CS-1'));
+      });
+    });
   });
 
   group('CustomerDetails.isValidPhone', () {
@@ -252,11 +295,57 @@ void main() {
       final store = MemoryStore();
       await store.write('cart.items.v1', 'not json');
       await store.write('cart.customer.v1', '[1, 2]');
+      await store.write('cart.dealer.v1', '"nope"');
 
       final cart = CartController(store: store);
 
       expect(cart.isEmpty, isTrue);
       expect(cart.customer.name, '');
+      expect(cart.dealer, isNull);
+    });
+
+    group('chosen dealer', () {
+      const dealer = OrderDealer(uid: 'd1', name: 'Hyd Seeds', phone: '0300');
+
+      test('is kept with the cart across a restart', () {
+        final store = MemoryStore();
+        CartController(store: store)
+          ..add(_tomato)
+          ..chooseDealer(dealer);
+
+        final restarted = CartController(store: store);
+
+        expect(restarted.dealer?.uid, 'd1');
+        expect(restarted.dealer?.name, 'Hyd Seeds');
+      });
+
+      test('choosing null sends the order to Cassia Seed again', () {
+        final store = MemoryStore();
+        CartController(store: store)
+          ..chooseDealer(dealer)
+          ..chooseDealer(null);
+
+        expect(CartController(store: store).dealer, isNull);
+      });
+
+      test('goes with the cart when it is emptied after an order', () {
+        final store = MemoryStore();
+        final cart = CartController(store: store)
+          ..add(_tomato)
+          ..chooseDealer(dealer);
+
+        cart.clear();
+
+        expect(cart.dealer, isNull);
+        expect(CartController(store: store).dealer, isNull);
+      });
+
+      test('a saved dealer without an id is ignored', () async {
+        final store = MemoryStore();
+        await store.write('cart.dealer.v1', '{"name": "Ghost"}');
+
+        expect(CartController(store: store).dealer, isNull);
+      });
     });
 
     group('syncWithCatalog', () {
@@ -569,6 +658,49 @@ void main() {
       expect(find.text('Order received'), findsNothing);
       expect(find.textContaining('could not be sent'), findsOneWidget);
       expect(cart.quantityOf('tomato'), 1);
+    });
+
+    testWidgets('an order placed with a dealer goes to that dealer',
+        (tester) async {
+      const dealer = OrderDealer(
+          uid: 'dealer-1', name: 'Hyd Seeds', place: 'Tando Jam · Hyderabad');
+      final cart = CartController()
+        ..add(_tomato)
+        ..chooseDealer(dealer);
+      final orders = _FakeOrders();
+      await _openCheckout(tester, cart, orders);
+
+      // The farmer is shown where the order is going.
+      expect(find.text('Ordering from'), findsOneWidget);
+      expect(find.text('Hyd Seeds'), findsOneWidget);
+      expect(find.textContaining('a Cassia Seed dealer'), findsOneWidget);
+
+      await _tapSend(tester);
+
+      expect(orders.saved.single.dealer?.uid, 'dealer-1');
+      expect(orders.opened.single.dealer?.name, 'Hyd Seeds');
+      expect(find.textContaining('Hyd Seeds will reply'), findsOneWidget);
+      // The choice was for this order only.
+      expect(cart.dealer, isNull);
+    });
+
+    testWidgets('the dealer can be dropped at checkout to order from Cassia',
+        (tester) async {
+      final cart = CartController()
+        ..add(_tomato)
+        ..chooseDealer(const OrderDealer(uid: 'dealer-1', name: 'Hyd Seeds'));
+      final orders = _FakeOrders();
+      await _openCheckout(tester, cart, orders);
+
+      await tester.tap(find.byTooltip('Send to Cassia Seed instead'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ordering from'), findsNothing);
+      expect(cart.dealer, isNull);
+
+      await _tapSend(tester);
+
+      expect(orders.saved.single.dealer, isNull);
     });
 
     testWidgets('a variety withdrawn during checkout cannot be ordered',

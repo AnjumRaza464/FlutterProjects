@@ -28,10 +28,22 @@ service cloud.firestore {
     // stamped with `uid`, and that id must be the caller's own — so nobody can
     // file an order under someone else's name.
     //
+    // An order placed with a dealer (chosen in "Find a Dealer") carries that
+    // dealer's `dealerUid`, which must be a listed, approved dealer — an entry
+    // in `dealer_directory` — so an order can never be routed to a pending or
+    // rejected dealer, or to a made-up id.
+    //
     // A signed-in farmer may READ an order that carries their own `uid` (this
-    // powers "My orders" in their profile). Only admins may update or delete,
-    // or read orders placed by others / while signed out.
+    // powers "My orders" in their profile). A signed-in dealer may READ the
+    // orders that carry their own `dealerUid`, and may UPDATE only the status
+    // of those (confirmed, delivered, cancelled) — nothing else about an
+    // order, and never another dealer's. Only admins may delete, or read and
+    // change orders beyond that.
     match /orders/{id} {
+      function isOwnDealerOrder() {
+        return isSignedIn() && resource.data.dealerUid == request.auth.uid;
+      }
+
       allow create: if request.resource.data.status == 'new'
                     && request.resource.data.customer is map
                     && request.resource.data.items is list
@@ -39,10 +51,20 @@ service cloud.firestore {
                     && request.resource.data.items.size() <= 100
                     && (!('uid' in request.resource.data)
                         || (isSignedIn()
-                            && request.resource.data.uid == request.auth.uid));
+                            && request.resource.data.uid == request.auth.uid))
+                    && (!('dealerUid' in request.resource.data)
+                        || (request.resource.data.dealerUid is string
+                            && exists(/databases/$(database)/documents/dealer_directory/$(request.resource.data.dealerUid))));
       allow read: if isAdmin()
-                  || (isSignedIn() && resource.data.uid == request.auth.uid);
-      allow update, delete: if isAdmin();
+                  || (isSignedIn() && resource.data.uid == request.auth.uid)
+                  || isOwnDealerOrder();
+      allow update: if isAdmin()
+                    || (isOwnDealerOrder()
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                            .hasOnly(['status', 'statusUpdatedAt'])
+                        && request.resource.data.status in
+                            ['new', 'confirmed', 'delivered', 'cancelled']);
+      allow delete: if isAdmin();
     }
 
     // The admin / staff list. A signed-in user may read only their own entry

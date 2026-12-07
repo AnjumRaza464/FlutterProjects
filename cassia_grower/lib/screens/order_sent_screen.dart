@@ -34,6 +34,21 @@ class OrderSentScreen extends StatelessWidget {
     }
   }
 
+  /// Who the order went to and what happens next — the dealer the farmer
+  /// chose, or Cassia Seed.
+  String _body(AppStrings s) {
+    final dealer = order.dealer;
+    if (whatsAppOpened) {
+      return dealer == null
+          ? s.whatsAppOpenedBody
+          : s.whatsAppOpenedBodyDealer(dealer.name);
+    }
+    return dealer == null
+        ? s.orderReceivedBody(order.customer.phone, AppConfig.phone)
+        : s.orderReceivedBodyDealer(
+            order.customer.phone, dealer.name, dealer.phone);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -70,10 +85,7 @@ class OrderSentScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                whatsAppOpened
-                    ? s.whatsAppOpenedBody
-                    : s.orderReceivedBody(
-                        order.customer.phone, AppConfig.phone),
+                _body(s),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: c.muted, height: 1.4),
               ),

@@ -67,6 +67,25 @@ An order shows up here as soon as the farmer taps "Send order on WhatsApp",
 even if they never press send inside WhatsApp — so a new order with no
 WhatsApp message is worth a call.
 
+### Orders placed with a dealer
+
+In **Find a Dealer**, a farmer can tap **Order from this dealer**. Their cart
+then goes to that dealer instead of the company: the WhatsApp draft opens to
+the dealer's number, and the order is saved with the dealer's id
+(`dealerUid`) and name. Such an order:
+
+- still appears here, marked **🏪 Via dealer: <shop>** — use the
+  **Direct / Via dealer** chips to see one kind only;
+- also appears on that dealer's own dashboard in the app under **Orders from
+  farmers**, where the dealer can mark it Confirmed, Delivered or Cancelled
+  (the same statuses as here; the rules let a dealer change nothing else, and
+  only on their own orders);
+- can only be routed to an **approved** dealer — the rules check the id
+  against `dealer_directory`, which only approving a dealer writes.
+
+The farmer sees "Via <shop>" on the order in **My orders**. The company keeps
+full visibility and can still change or delete any order.
+
 ---
 
 ## Security rules (important — do this before real use)

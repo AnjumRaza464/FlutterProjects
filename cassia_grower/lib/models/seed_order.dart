@@ -41,15 +41,55 @@ class CustomerDetails {
       };
 }
 
+/// The dealer a farmer chose in "Find a Dealer" to order from. An order with
+/// no dealer goes straight to Cassia Seed.
+///
+/// Only the `uid` is authoritative (it is what the Firestore rules and the
+/// dealer's own order list key on); the name, phone and place are copied in
+/// so the order can be shown without a second read of the directory.
+class OrderDealer {
+  const OrderDealer({
+    required this.uid,
+    required this.name,
+    this.phone = '',
+    this.place = '',
+  });
+
+  factory OrderDealer.fromMap(Map<String, dynamic> map) {
+    return OrderDealer(
+      uid: (map['uid'] ?? '') as String,
+      name: (map['name'] ?? '') as String,
+      phone: (map['phone'] ?? '') as String,
+      place: (map['place'] ?? '') as String,
+    );
+  }
+
+  final String uid;
+  final String name;
+  final String phone;
+
+  /// "Town · District", for display.
+  final String place;
+
+  Map<String, dynamic> toMap() => {
+        'uid': uid,
+        'name': name,
+        'phone': phone,
+        'place': place,
+      };
+}
+
 /// An order request: the cart plus the farmer's details.
 ///
-/// It is saved to the Firestore `orders` collection (for the admin panel) and
-/// sent to Cassia Seed as a WhatsApp message, tied together by [ref].
+/// It is saved to the Firestore `orders` collection (for the admin panel, and
+/// for the dealer when one was chosen) and sent as a WhatsApp message — to the
+/// chosen dealer, or else to Cassia Seed — tied together by [ref].
 class SeedOrder {
   const SeedOrder({
     required this.ref,
     required this.customer,
     required this.items,
+    this.dealer,
   });
 
   /// A short order number the farmer and Cassia Seed can both quote, e.g.
@@ -71,21 +111,34 @@ class SeedOrder {
   final CustomerDetails customer;
   final List<CartItem> items;
 
+  /// The dealer this order is for, or null when it goes to Cassia Seed.
+  final OrderDealer? dealer;
+
   int get totalQuantity => items.fold(0, (sum, item) => sum + item.quantity);
 
   /// The Firestore document, minus the server-side fields (`createdAt` and
   /// `status`) that the repository adds when saving.
+  ///
+  /// A dealer order carries the dealer's id at the top level (`dealerUid`),
+  /// which is what the dealer's order list queries on and the security rules
+  /// check, plus a `dealer` map with the details to show.
   Map<String, dynamic> toMap() => {
         'ref': ref,
         'customer': customer.toMap(),
         'items': [for (final item in items) item.toMap()],
         'totalQuantity': totalQuantity,
+        if (dealer != null) 'dealerUid': dealer!.uid,
+        if (dealer != null) 'dealer': dealer!.toMap(),
       };
 
   /// The message pre-filled in WhatsApp for the farmer to send.
   String toWhatsAppMessage() {
+    final d = dealer;
     final lines = <String>[
-      'Assalam-o-Alaikum! I would like to order from Cassia Seed.',
+      d == null
+          ? 'Assalam-o-Alaikum! I would like to order from Cassia Seed.'
+          : 'Assalam-o-Alaikum! I found your shop (${d.name}) on the Cassia '
+              'Seed app and would like to place an order.',
       '',
       'Order no: $ref',
       '',

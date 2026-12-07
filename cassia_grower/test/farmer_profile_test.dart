@@ -3,6 +3,7 @@
 // and saving profile edits. The UI (header menu, profile page) is driven
 // against real Firebase by hand; these cover the parts where bugs would hide.
 
+import 'package:cassia_grower/admin/admin_order.dart';
 import 'package:cassia_grower/data/order_repository.dart';
 import 'package:cassia_grower/models/cart_item.dart';
 import 'package:cassia_grower/models/seed_order.dart';
@@ -32,15 +33,18 @@ SeedOrder _order(String ref) => SeedOrder(
       items: const [CartItem(productId: 'p1', name: 'Redo F1', quantity: 2)],
     );
 
-Future<void> _seedOrder(
+Future<DocumentReference<Map<String, dynamic>>> _seedOrder(
   FakeFirebaseFirestore db, {
   required String uid,
   required String ref,
+  String? dealerUid,
   DateTime? createdAt,
 }) {
   return db.collection('orders').add({
     'uid': uid,
     'ref': ref,
+    'dealerUid': ?dealerUid,
+    if (dealerUid != null) 'dealer': {'uid': dealerUid, 'name': 'Shop'},
     'status': 'new',
     'customer': {'name': 'A', 'phone': '', 'city': ''},
     'items': [
@@ -123,6 +127,61 @@ void main() {
       final list = await repo.watchForFarmer('farmer-1').first;
 
       expect(list, isEmpty);
+    });
+  });
+
+  group('OrderRepository and dealers', () {
+    test('an order placed with a dealer is saved with the dealer\'s id',
+        () async {
+      final db = FakeFirebaseFirestore();
+      final repo = OrderRepository(firestore: db, auth: _farmer());
+
+      await repo.save(SeedOrder(
+        ref: 'CS-D',
+        customer: const CustomerDetails(name: 'Ali', phone: '0300', city: 'H'),
+        items: const [CartItem(productId: 'p1', name: 'Redo F1')],
+        dealer: const OrderDealer(uid: 'dealer-1', name: 'Hyd Seeds'),
+      ));
+
+      final data = (await db.collection('orders').get()).docs.single.data();
+      expect(data['uid'], 'farmer-1');
+      expect(data['dealerUid'], 'dealer-1');
+      expect((data['dealer'] as Map)['name'], 'Hyd Seeds');
+    });
+
+    test('watchForDealer returns only that dealer\'s orders, newest first',
+        () async {
+      final db = FakeFirebaseFirestore();
+      await _seedOrder(db, uid: 'f1', ref: 'CS-OLD', dealerUid: 'dealer-1',
+          createdAt: DateTime(2026, 1, 1));
+      await _seedOrder(db, uid: 'f2', ref: 'CS-NEW', dealerUid: 'dealer-1',
+          createdAt: DateTime(2026, 6, 1));
+      await _seedOrder(db, uid: 'f1', ref: 'CS-OTHER', dealerUid: 'dealer-2',
+          createdAt: DateTime(2026, 3, 1));
+      await _seedOrder(db, uid: 'f1', ref: 'CS-DIRECT',
+          createdAt: DateTime(2026, 4, 1));
+
+      final repo = OrderRepository(firestore: db, auth: _dealer());
+      final list = await repo.watchForDealer('dealer-1').first;
+
+      expect(list.map((o) => o.order.ref), ['CS-NEW', 'CS-OLD']);
+      expect(list.every((o) => o.viaDealer), isTrue);
+    });
+
+    test('setStatus writes the new status and when it changed', () async {
+      final db = FakeFirebaseFirestore();
+      final doc = await _seedOrder(db, uid: 'f1', ref: 'CS-1',
+          dealerUid: 'dealer-1');
+
+      final repo = OrderRepository(firestore: db, auth: _dealer());
+      await repo.setStatus(doc.id, OrderStatus.confirmed);
+
+      final data = (await doc.get()).data()!;
+      expect(data['status'], 'confirmed');
+      expect(data.containsKey('statusUpdatedAt'), isTrue);
+      // Nothing else about the order was touched.
+      expect(data['ref'], 'CS-1');
+      expect(data['dealerUid'], 'dealer-1');
     });
   });
 

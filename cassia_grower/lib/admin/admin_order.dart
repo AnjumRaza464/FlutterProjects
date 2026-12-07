@@ -45,12 +45,25 @@ class AdminOrder {
   }) {
     final customer = map['customer'];
     final items = map['items'];
+    final dealer = map['dealer'];
+    // The top-level `dealerUid` is what the rules and queries key on; the
+    // `dealer` map is only for display, so it is trusted no further than the
+    // id it goes with.
+    final dealerUid = _text(map['dealerUid']);
     return AdminOrder(
       id: id,
       status: OrderStatus.parse(map['status']),
       createdAt: createdAt,
       order: SeedOrder(
         ref: _text(map['ref']),
+        dealer: dealerUid.isEmpty
+            ? null
+            : OrderDealer(
+                uid: dealerUid,
+                name: dealer is Map ? _text(dealer['name']) : '',
+                phone: dealer is Map ? _text(dealer['phone']) : '',
+                place: dealer is Map ? _text(dealer['place']) : '',
+              ),
         customer: customer is Map
             ? CustomerDetails(
                 name: _text(customer['name']),
@@ -85,11 +98,18 @@ class AdminOrder {
   /// When the server received the order.
   final DateTime? createdAt;
 
+  /// True when the farmer placed this order with a dealer rather than
+  /// directly with Cassia Seed.
+  bool get viaDealer => order.dealer != null;
+
   /// The customer's number in the international form a WhatsApp link needs
   /// ("0300 1234567" → "923001234567"), or '' if it isn't a usable number.
   /// Numbers without a country code are taken to be Pakistani.
-  String get whatsAppNumber {
-    final digits = order.customer.phone.replaceAll(RegExp(r'\D'), '');
+  String get whatsAppNumber => internationalNumber(order.customer.phone);
+
+  /// See [whatsAppNumber]; shared so the dealer's order list can use it too.
+  static String internationalNumber(String phone) {
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
     if (digits.length < 10) return '';
     if (digits.startsWith('00')) return digits.substring(2);
     if (digits.startsWith('0')) return '92${digits.substring(1)}';

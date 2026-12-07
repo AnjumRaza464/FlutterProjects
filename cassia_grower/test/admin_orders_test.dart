@@ -15,6 +15,7 @@ AdminOrder _order(
   required String name,
   String phone = '0300 1234567',
   OrderStatus status = OrderStatus.placed,
+  OrderDealer? dealer,
 }) {
   return AdminOrder(
     id: id,
@@ -22,6 +23,7 @@ AdminOrder _order(
     createdAt: DateTime(2026, 11, 21, 18, 45),
     order: SeedOrder(
       ref: ref,
+      dealer: dealer,
       customer: CustomerDetails(
           name: name, phone: phone, city: 'Hyderabad', note: 'Before Friday'),
       items: const [
@@ -110,6 +112,31 @@ void main() {
 
       expect(order.order.items, isEmpty);
       expect(order.status, OrderStatus.placed);
+      expect(order.viaDealer, isFalse);
+    });
+
+    test('reads the dealer an order was placed with', () {
+      final written = const SeedOrder(
+        ref: 'CS-1',
+        customer: CustomerDetails(name: 'Ali', phone: '0300', city: 'Hyd'),
+        items: [CartItem(productId: 'okra', name: 'Green Okra')],
+        dealer: OrderDealer(
+            uid: 'dealer-1', name: 'Hyd Seeds', place: 'Tando Jam · Hyd'),
+      ).toMap();
+
+      final order = AdminOrder.fromMap('doc', written);
+
+      expect(order.viaDealer, isTrue);
+      expect(order.order.dealer?.uid, 'dealer-1');
+      expect(order.order.dealer?.name, 'Hyd Seeds');
+    });
+
+    test('a dealer map without a dealerUid is not trusted', () {
+      final order = AdminOrder.fromMap('doc', {
+        'dealer': {'name': 'Pretend Shop'},
+      });
+
+      expect(order.viaDealer, isFalse);
     });
   });
 
@@ -179,6 +206,43 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No cancelled orders.'), findsOneWidget);
+    });
+
+    testWidgets('shows which dealer an order went to, and filters on it',
+        (tester) async {
+      await _show(
+        tester,
+        _FakeOrders([
+          _order('a', ref: 'CS-DIRECT', name: 'Ali'),
+          _order('b',
+              ref: 'CS-DEALER',
+              name: 'Sara',
+              dealer: const OrderDealer(
+                  uid: 'd1', name: 'Hyd Seeds', place: 'Tando Jam')),
+        ]),
+      );
+
+      expect(find.text('🏪 Via dealer: Hyd Seeds (Tando Jam)'), findsOneWidget);
+      expect(find.text('Direct (1)'), findsOneWidget);
+
+      await tester.tap(find.text('Via dealer (1)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('CS-DEALER'), findsOneWidget);
+      expect(find.text('CS-DIRECT'), findsNothing);
+
+      // Tapping the chip again shows both kinds.
+      await tester.tap(find.text('Via dealer (1)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('CS-DIRECT'), findsOneWidget);
+
+      await tester.tap(find.text('Direct (1)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delivered (0)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No delivered direct orders.'), findsOneWidget);
     });
 
     testWidgets('the status pill changes an order\'s status', (tester) async {

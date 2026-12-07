@@ -8,6 +8,7 @@ import '../state/cart_controller.dart';
 import '../state/cart_scope.dart';
 import '../theme/app_palette.dart';
 import '../widgets/cassia_ui.dart';
+import '../widgets/dealer_banner.dart';
 import '../widgets/product_image.dart';
 import '../widgets/quantity_stepper.dart';
 import '../widgets/removed_notice.dart';
@@ -47,6 +48,14 @@ class CartScreen extends StatelessWidget {
         children: [
           if (embedded) PageTitle('\u{1F6D2} ${context.s.myOrder}'),
           const RemovedNotice(),
+          if (cart.dealer != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+              child: DealerBanner(
+                dealer: cart.dealer!,
+                onRemove: () => cart.chooseDealer(null),
+              ),
+            ),
           Expanded(
             child: cart.isEmpty ? _empty(context) : _lines(context, cart),
           ),

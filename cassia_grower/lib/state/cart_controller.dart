@@ -23,10 +23,12 @@ class CartController extends ChangeNotifier {
 
   static const _itemsKey = 'cart.items.v1';
   static const _customerKey = 'cart.customer.v1';
+  static const _dealerKey = 'cart.dealer.v1';
 
   final LocalStore _store;
   final List<CartItem> _items = [];
   CustomerDetails _customer = const CustomerDetails();
+  OrderDealer? _dealer;
   List<String> _removedNotice = const [];
   StreamSubscription<List<Product>>? _catalog;
 
@@ -38,6 +40,19 @@ class CartController extends ChangeNotifier {
 
   /// The contact details from the farmer's last order, to pre-fill the next.
   CustomerDetails get customer => _customer;
+
+  /// The dealer the next order goes to (chosen in "Find a Dealer"), or null
+  /// when it goes straight to Cassia Seed. Kept on the phone with the cart.
+  OrderDealer? get dealer => _dealer;
+
+  /// Sends the next order to [dealer]; null sends it to Cassia Seed instead.
+  void chooseDealer(OrderDealer? dealer) {
+    _dealer = dealer;
+    // The store has no delete, so "no dealer" is written as an empty value.
+    unawaited(_store.write(
+        _dealerKey, dealer == null ? '' : jsonEncode(dealer.toMap())));
+    notifyListeners();
+  }
 
   /// Names of varieties that were taken out of the cart because they stopped
   /// being available, until the farmer dismisses the notice.
@@ -77,9 +92,13 @@ class CartController extends ChangeNotifier {
     _changed();
   }
 
+  /// Empties the cart once an order has gone out. The chosen dealer goes with
+  /// it: that choice was for this order, not for every order after it.
   void clear() {
-    if (_items.isEmpty) return;
+    if (_items.isEmpty && _dealer == null) return;
     _items.clear();
+    _dealer = null;
+    unawaited(_store.write(_dealerKey, ''));
     _changed();
   }
 
@@ -172,6 +191,17 @@ class CartController extends ChangeNotifier {
       }
     } catch (_) {
       _customer = const CustomerDetails();
+    }
+    try {
+      final saved = _store.read(_dealerKey);
+      if (saved != null && saved.isNotEmpty) {
+        final dealer = OrderDealer.fromMap(
+            Map<String, dynamic>.from(jsonDecode(saved) as Map));
+        // A saved dealer with no id could never be matched; drop it.
+        _dealer = dealer.uid.isEmpty ? null : dealer;
+      }
+    } catch (_) {
+      _dealer = null;
     }
   }
 }

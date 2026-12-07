@@ -7,6 +7,7 @@ import '../models/seed_order.dart';
 import '../services/order_service.dart';
 import '../state/cart_scope.dart';
 import '../theme/app_palette.dart';
+import '../widgets/dealer_banner.dart';
 import '../widgets/removed_notice.dart';
 import 'order_sent_screen.dart';
 
@@ -80,7 +81,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       phone: customer.phone,
       city: customer.city,
     ));
-    final order = SeedOrder(ref: _ref, customer: customer, items: cart.items);
+    final order = SeedOrder(
+      ref: _ref,
+      customer: customer,
+      items: cart.items,
+      dealer: cart.dealer,
+    );
 
     setState(() {
       _sending = true;
@@ -156,11 +162,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Widget _formView(List<CartItem> items) {
+    final cart = CartScope.of(context);
+    final dealer = cart.dealer;
     return Form(
       key: _form,
       child: ListView(
         padding: const EdgeInsets.all(18),
         children: [
+          if (dealer != null) ...[
+            DealerBanner(
+                dealer: dealer, onRemove: () => cart.chooseDealer(null)),
+            const SizedBox(height: 14),
+          ],
           _field(
             controller: _name,
             label: _s.yourName,
@@ -203,7 +216,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  _s.checkoutInfo,
+                  dealer == null
+                      ? _s.checkoutInfo
+                      : _s.checkoutInfoDealer(dealer.name),
                   style:
                       TextStyle(color: _c.muted, fontSize: 12, height: 1.4),
                 ),

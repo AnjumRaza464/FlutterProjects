@@ -17,8 +17,10 @@ enum SaveOutcome {
   failed,
 }
 
-/// Sends a finished order to Cassia Seed: a record in Firestore for the admin
-/// panel, and a WhatsApp message for the conversation about price.
+/// Sends a finished order: a record in Firestore (for the admin panel, and for
+/// the chosen dealer's order list), and a WhatsApp message for the
+/// conversation about price — to the dealer the farmer picked, or else to
+/// Cassia Seed.
 class OrderService {
   OrderService({this._orders});
 
@@ -40,11 +42,16 @@ class OrderService {
     }
   }
 
-  /// Opens WhatsApp with the order ready to send. Returns false if neither
-  /// WhatsApp nor a browser could be opened.
+  /// Opens WhatsApp with the order ready to send — to the chosen dealer when
+  /// the order has one with a phone number, otherwise to Cassia Seed. Returns
+  /// false if neither WhatsApp nor a browser could be opened.
   Future<bool> openWhatsApp(SeedOrder order) async {
     try {
-      return await Launchers.sendOnWhatsApp(order.toWhatsAppMessage());
+      final message = order.toWhatsAppMessage();
+      final dealerPhone = order.dealer?.phone ?? '';
+      return dealerPhone.isNotEmpty
+          ? await Launchers.whatsAppTo(dealerPhone, message)
+          : await Launchers.sendOnWhatsApp(message);
     } catch (_) {
       return false;
     }

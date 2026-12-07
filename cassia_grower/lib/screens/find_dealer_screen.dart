@@ -7,12 +7,14 @@ import '../services/account_service.dart';
 import '../services/farmer_auth_service.dart';
 import '../services/find_dealer_service.dart';
 import '../services/launchers.dart';
+import '../state/cart_scope.dart';
 import '../theme/app_palette.dart';
 import '../widgets/account_field.dart';
 import '../widgets/cassia_header.dart';
 import '../widgets/cassia_ui.dart';
 import '../widgets/district_picker.dart';
 import 'account/farmer_auth_screen.dart';
+import 'cart_screen.dart';
 
 /// "Find a Dealer": shows the signed-in farmer the seed dealers closest to
 /// them — the dealers in their own district, with those in the same town
@@ -340,6 +342,16 @@ class _DealerCard extends StatelessWidget {
   final DealerListing dealer;
   final bool sameTown;
 
+  /// Makes this dealer the one the cart's next order goes to, then opens the
+  /// cart. The order itself is built the usual way (Shop → cart → checkout);
+  /// only its recipient changes, and the dealer sees it on their dashboard.
+  void _orderFromDealer(BuildContext context) {
+    CartScope.read(context).chooseDealer(dealer.toOrderDealer());
+    showToast(context, context.s.dealerChosenToast(dealer.displayName));
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const CartScreen()));
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -406,13 +418,19 @@ class _DealerCard extends StatelessWidget {
             const SizedBox(height: 5),
             _line(c, '🌱', s.data(dealer.products)),
           ],
+          const SizedBox(height: 14),
+          BlockButton(
+            label: '🛒 ${s.orderFromThisDealer}',
+            onTap: () => _orderFromDealer(context),
+          ),
           if (dealer.phone.isNotEmpty) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
                   child: BlockButton(
                     label: '📞 ${s.callLabel}',
+                    outlined: true,
                     onTap: () => Launchers.dialPhone(dealer.phone),
                   ),
                 ),

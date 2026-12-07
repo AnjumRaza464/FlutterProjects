@@ -536,6 +536,12 @@ class _OrderCard extends StatelessWidget {
             Text(s.data(_formatDate(order.createdAt!)),
                 style: TextStyle(color: c.muted, fontSize: 12)),
           ],
+          // Who the order went to, when it was a dealer rather than Cassia.
+          if (order.order.dealer != null) ...[
+            const SizedBox(height: 2),
+            Text('🏪 ${s.viaDealer(order.order.dealer!.name)}',
+                style: TextStyle(color: c.muted, fontSize: 12)),
+          ],
           const SizedBox(height: 10),
           for (final item in order.order.items)
             Padding(

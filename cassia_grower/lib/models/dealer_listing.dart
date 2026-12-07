@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'dealer_account.dart';
+import 'seed_order.dart';
 
 /// A dealer as a farmer sees them in "Find a Dealer" — a public, read-only
 /// listing stored at `dealer_directory/{uid}`.
@@ -63,6 +64,13 @@ class DealerListing {
   /// A friendly name to show: the shop name, else the owner's name.
   String get displayName =>
       businessName.isNotEmpty ? businessName : ownerName;
+
+  /// "Town · District" (or just the district), for display.
+  String get place => town.isEmpty ? district : '$town · $district';
+
+  /// This dealer as the one an order is placed with.
+  OrderDealer toOrderDealer() =>
+      OrderDealer(uid: uid, name: displayName, phone: phone, place: place);
 
   Map<String, Object?> toMap() => {
         'businessName': businessName,

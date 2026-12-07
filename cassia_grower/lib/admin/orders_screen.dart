@@ -27,6 +27,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
   /// The status being shown; null shows every order.
   OrderStatus? _filter;
 
+  /// Whether to show only direct orders, only orders placed with a dealer,
+  /// or (null) both.
+  bool? _viaDealer;
+
+  bool _matches(AdminOrder o) =>
+      (_filter == null || o.status == _filter) &&
+      (_viaDealer == null || o.viaDealer == _viaDealer);
+
   Future<void> _setStatus(AdminOrder order, OrderStatus status) async {
     try {
       await _service.setStatus(order.id, status);
@@ -88,9 +96,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           final all = snapshot.data!;
-          final shown = _filter == null
-              ? all
-              : all.where((o) => o.status == _filter).toList();
+          final shown = all.where(_matches).toList();
 
           return Center(
             child: ConstrainedBox(
@@ -100,10 +106,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   _filterBar(all),
                   Expanded(
                     child: shown.isEmpty
-                        ? _message(_filter == null
-                            ? 'No orders yet. Orders farmers send from the '
-                                'app will appear here.'
-                            : 'No ${_filter!.label.toLowerCase()} orders.')
+                        ? _message(_emptyMessage())
                         : ListView.separated(
                             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                             itemCount: shown.length,
@@ -121,6 +124,19 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
+  /// e.g. "No cancelled dealer orders." for the filters in force.
+  String _emptyMessage() {
+    if (_filter == null && _viaDealer == null) {
+      return 'No orders yet. Orders farmers send from the app will appear '
+          'here.';
+    }
+    final kind = [
+      if (_filter != null) _filter!.label.toLowerCase(),
+      if (_viaDealer != null) _viaDealer! ? 'dealer' : 'direct',
+    ].join(' ');
+    return 'No $kind orders.';
+  }
+
   Widget _message(String text) {
     return Center(
       child: Padding(
@@ -134,18 +150,35 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   Widget _filterBar(List<AdminOrder> all) {
     int count(OrderStatus s) => all.where((o) => o.status == s).length;
+    final viaDealer = all.where((o) => o.viaDealer).length;
     // A Wrap rather than a sideways-scrolling row: on a narrow window the
     // chips drop to a second line instead of hiding off the edge.
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _filterChip('All (${all.length})', null),
-          for (final s in OrderStatus.values)
-            _filterChip('${s.label} (${count(s)})', s),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _filterChip('All (${all.length})', null),
+              for (final s in OrderStatus.values)
+                _filterChip('${s.label} (${count(s)})', s),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // Where the order went: straight to Cassia Seed, or to a dealer the
+          // farmer picked in Find a Dealer (the dealer sees those too).
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _channelChip('Direct (${all.length - viaDealer})', false),
+              _channelChip('Via dealer ($viaDealer)', true),
+            ],
+          ),
         ],
       ),
     );
@@ -156,6 +189,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
       label: Text(label),
       selected: _filter == status,
       onSelected: (_) => setState(() => _filter = status),
+    );
+  }
+
+  /// Tapping the selected chip again clears it, so both kinds show.
+  Widget _channelChip(String label, bool viaDealer) {
+    return FilterChip(
+      label: Text(label),
+      selected: _viaDealer == viaDealer,
+      onSelected: (on) => setState(() => _viaDealer = on ? viaDealer : null),
     );
   }
 
@@ -206,6 +248,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
             if (customer.phone.isNotEmpty)
               SelectableText(customer.phone,
                   style: const TextStyle(color: AppColors.ink)),
+            if (o.order.dealer != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                '🏪 Via dealer: ${o.order.dealer!.name}'
+                '${o.order.dealer!.place.isNotEmpty ? ' (${o.order.dealer!.place})' : ''}',
+                style: const TextStyle(
+                    color: AppColors.green, fontWeight: FontWeight.w700),
+              ),
+            ],
             const Divider(height: 22, color: AppColors.line),
             for (final item in o.order.items)
               Padding(
