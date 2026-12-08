@@ -8,16 +8,28 @@ import '../models/cart_item.dart';
 import '../models/product.dart';
 import '../models/seed_order.dart';
 
+/// Finds the dealer an order should go to when the farmer hasn't picked one,
+/// or null when the farmer has to choose: the one dealer in their area, when
+/// there is exactly one. The real one (`suggestDealerForOrder`) reads the
+/// farmer's profile and the dealer directory; tests stand in their own.
+typedef DealerSuggester = Future<OrderDealer?> Function();
+
 /// The farmer's cart, shared by the whole app through `CartScope`.
 ///
 /// The cart (and the farmer's contact details from their last order) are kept
 /// on the phone, so they survive the app being closed.
 ///
+/// Every order goes to a dealer. The farmer picks one in Find a Dealer, or the
+/// cart picks it for them as soon as seeds go in, when their area has exactly
+/// one dealer (see [suggestDealer]); with more than one, or none, they choose.
+///
 /// Legal safety: a variety that is not available can never be in the cart.
 /// [add] refuses one, and [syncWithCatalog] takes a line out as soon as its
 /// variety stops being available.
 class CartController extends ChangeNotifier {
-  CartController({LocalStore? store}) : _store = store ?? MemoryStore() {
+  CartController({LocalStore? store, DealerSuggester? dealerSuggester})
+      : _store = store ?? MemoryStore(),
+        _suggester = dealerSuggester {
     _restore();
   }
 
@@ -26,9 +38,12 @@ class CartController extends ChangeNotifier {
   static const _dealerKey = 'cart.dealer.v1';
 
   final LocalStore _store;
+  final DealerSuggester? _suggester;
   final List<CartItem> _items = [];
   CustomerDetails _customer = const CustomerDetails();
   OrderDealer? _dealer;
+  bool _dealerSuggested = false;
+  Future<void>? _suggesting;
   List<String> _removedNotice = const [];
   StreamSubscription<List<Product>>? _catalog;
 
@@ -42,13 +57,48 @@ class CartController extends ChangeNotifier {
   CustomerDetails get customer => _customer;
 
   /// The dealer the next order goes to (chosen in "Find a Dealer", or picked
-  /// at checkout when the farmer's district has one), or null while none is
-  /// chosen yet. Every order needs one before it can be sent. Kept on the
+  /// by the cart when the farmer's area has exactly one), or null while none
+  /// is chosen yet. Every order needs one before it can be sent. Kept on the
   /// phone with the cart.
   OrderDealer? get dealer => _dealer;
 
-  /// Sends the next order to [dealer]; null means none is chosen yet.
+  /// True while [dealer] is the cart's own pick (the only dealer in the
+  /// farmer's area) rather than one the farmer chose, so the screens can say
+  /// it was chosen for them and point at Change.
+  bool get dealerSuggested => _dealer != null && _dealerSuggested;
+
+  /// Sends the next order to [dealer], as the farmer's own choice; null means
+  /// none is chosen yet.
   void chooseDealer(OrderDealer? dealer) {
+    _dealerSuggested = false;
+    _setDealer(dealer);
+  }
+
+  /// Picks the dealer for the farmer when their area has exactly one, using
+  /// [suggester] (or the one given at construction). Does nothing when a
+  /// dealer is already chosen or the cart is empty, and never replaces a
+  /// dealer the farmer chooses while the lookup runs. Safe to call often:
+  /// one lookup runs at a time, and a failed lookup just means no pick.
+  Future<void> suggestDealer([DealerSuggester? suggester]) {
+    final suggest = suggester ?? _suggester;
+    if (suggest == null || _dealer != null || _items.isEmpty) {
+      return Future.value();
+    }
+    return _suggesting ??= () async {
+      try {
+        final dealer = await suggest();
+        if (dealer == null || _dealer != null || _items.isEmpty) return;
+        _dealerSuggested = true;
+        _setDealer(dealer);
+      } catch (_) {
+        // No suggestion; the farmer picks in Find a Dealer instead.
+      } finally {
+        _suggesting = null;
+      }
+    }();
+  }
+
+  void _setDealer(OrderDealer? dealer) {
     _dealer = dealer;
     // The store has no delete, so "no dealer" is written as an empty value.
     unawaited(_store.write(
@@ -72,6 +122,7 @@ class CartController extends ChangeNotifier {
   /// if the variety is not available to order.
   bool add(Product product, {int quantity = 1}) {
     if (!product.available) return false;
+    final wasEmpty = _items.isEmpty;
     final i = _indexOf(product.id);
     if (i < 0) {
       _items.add(CartItem.fromProduct(product, quantity: quantity));
@@ -79,6 +130,9 @@ class CartController extends ChangeNotifier {
       _items[i] = _items[i].withQuantity(_items[i].quantity + quantity);
     }
     _changed();
+    // The first seed in the cart starts an order, so this is the moment to
+    // attach the farmer's dealer when their area has exactly one.
+    if (wasEmpty && _dealer == null) unawaited(suggestDealer());
     return true;
   }
 
@@ -100,6 +154,7 @@ class CartController extends ChangeNotifier {
     if (_items.isEmpty && _dealer == null) return;
     _items.clear();
     _dealer = null;
+    _dealerSuggested = false;
     unawaited(_store.write(_dealerKey, ''));
     _changed();
   }

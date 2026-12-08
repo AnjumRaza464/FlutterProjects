@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'data/local_store.dart';
 import 'data/product_repository.dart';
 import 'firebase_options.dart';
+import 'services/suggested_dealer.dart';
 import 'state/app_settings.dart';
 import 'state/cart_controller.dart';
 import 'state/cart_scope.dart';
@@ -28,9 +29,11 @@ Future<void> main() async {
   );
 
   // The cart follows the live catalog, so a variety that stops being
-  // available leaves the cart straight away.
-  final cart = CartController(store: store)
-    ..watchCatalog(ProductRepository().watchProducts());
+  // available leaves the cart straight away. When the farmer's area has
+  // exactly one dealer, the cart attaches that dealer to the order itself.
+  final cart =
+      CartController(store: store, dealerSuggester: suggestDealerForOrder)
+        ..watchCatalog(ProductRepository().watchProducts());
 
   runApp(CassiaApp(
     settings: settings,

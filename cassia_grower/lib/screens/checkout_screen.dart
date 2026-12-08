@@ -20,9 +20,10 @@ import 'order_sent_screen.dart';
 /// contact details, a summary of the cart, and "Send order on WhatsApp".
 ///
 /// Every order goes to a Cassia Seed dealer, never to Cassia Seed directly.
-/// If the farmer hasn't picked one, checkout picks the only dealer in their
-/// district for them (see [suggestDealerForOrder]); otherwise they choose in
-/// Find a Dealer, and nothing is sent until they have.
+/// The cart attaches the only dealer in the farmer's area by itself (see
+/// [CartController.suggestDealer]); checkout tries once more in case that
+/// hadn't happened yet. Otherwise the farmer chooses in Find a Dealer, and
+/// nothing is sent until they have.
 ///
 /// Sending saves the order to Firestore (for the admin panel and the dealer's
 /// own order list) and opens WhatsApp with the order written out, ready for
@@ -44,7 +45,7 @@ class CheckoutScreen extends StatefulWidget {
   final DealerPicker? dealerPicker;
 
   /// Replaceable in tests; defaults to the Firebase-backed lookup of the one
-  /// dealer in the farmer's district.
+  /// dealer in the farmer's area.
   final DealerSuggester? dealerSuggester;
 
   @override
@@ -67,10 +68,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _failed = false;
   List<CartItem>? _sentItems;
 
-  /// True while checkout's own pick of the dealer stands (the only one in the
-  /// farmer's district), so the farmer is told it was chosen for them.
-  bool _dealerSuggested = false;
-
   /// True after the farmer tried to send with no dealer chosen.
   bool _dealerMissing = false;
 
@@ -85,11 +82,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (!mounted) return;
     final after = cart.dealer?.uid;
     if (after == null || after == before) return;
-    // The farmer chose this one themselves, so it is no longer our pick.
-    setState(() {
-      _dealerSuggested = false;
-      _dealerMissing = false;
-    });
+    setState(() => _dealerMissing = false);
   }
 
   @override
@@ -100,20 +93,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _name.text = last.name;
     _phone.text = last.phone;
     _city.text = last.city;
-    if (cart.dealer == null) unawaited(_suggestDealer(cart));
+    // Attaches the only dealer in the farmer's area, if the cart hasn't yet
+    // (nothing happens when a dealer is already chosen).
+    unawaited(_suggestDealer(cart));
   }
 
-  /// Picks the dealer for the farmer when their district has exactly one.
   Future<void> _suggestDealer(CartController cart) async {
-    final dealer = await (widget.dealerSuggester ?? suggestDealerForOrder)();
-    if (!mounted || dealer == null) return;
-    // The farmer may have chosen one themselves while the lookup ran.
-    if (cart.dealer != null) return;
-    cart.chooseDealer(dealer);
-    setState(() {
-      _dealerSuggested = true;
-      _dealerMissing = false;
-    });
+    await cart.suggestDealer(widget.dealerSuggester ?? suggestDealerForOrder);
+    if (mounted && cart.dealer != null && _dealerMissing) {
+      setState(() => _dealerMissing = false);
+    }
   }
 
   @override
@@ -339,6 +328,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   /// cart, so the banner, the saved order and the WhatsApp message all follow
   /// it. Until there is one, a card asks the farmer to choose.
   Widget _dealerSection(OrderDealer? dealer) {
+    final suggested = CartScope.of(context).dealerSuggested;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -354,7 +344,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ],
         ] else ...[
           DealerBanner(dealer: dealer, onChange: _pickDealer),
-          if (_dealerSuggested) ...[
+          if (suggested) ...[
             const SizedBox(height: 6),
             Text(_s.suggestedDealerNote,
                 style: TextStyle(color: _c.muted, fontSize: 12, height: 1.35)),

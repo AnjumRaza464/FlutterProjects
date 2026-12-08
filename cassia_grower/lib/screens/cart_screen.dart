@@ -17,15 +17,17 @@ import 'checkout_screen.dart';
 import 'find_dealer_screen.dart';
 
 /// The cart: every variety the farmer has picked, with its quantity, and the
-/// dealer the order will go to. Every order goes to a Cassia Seed dealer, so
-/// the cart asks for one until it is chosen (checkout picks it automatically
-/// when the farmer's district has exactly one).
+/// dealer the order will go to. Every order goes to a Cassia Seed dealer.
+/// When the farmer's area has exactly one, the cart attaches that dealer by
+/// itself and says so, with Change to pick another; otherwise it asks the
+/// farmer to choose, in Find a Dealer (their area's dealers first, every
+/// other dealer below).
 ///
 /// There are no prices here — the dealer confirms them on WhatsApp once the
 /// order is sent. Only available varieties can ever be
 /// listed: the cart drops a line as soon as its variety stops being available
 /// (see [RemovedNotice]).
-class CartScreen extends StatelessWidget {
+class CartScreen extends StatefulWidget {
   const CartScreen({
     super.key,
     this.orderService,
@@ -42,8 +44,9 @@ class CartScreen extends StatelessWidget {
   /// Firebase. Also passed on to checkout.
   final DealerPicker? dealerPicker;
 
-  /// Passed on to checkout, which uses it to pick the only dealer in the
-  /// farmer's district. Replaceable in tests.
+  /// Finds the only dealer in the farmer's area, for the cart to attach when
+  /// no dealer is chosen; also passed on to checkout. Replaceable in tests;
+  /// defaults to the Firebase-backed lookup.
   final DealerSuggester? dealerSuggester;
 
   /// True when shown as the "Order" tab under the app's shared header: the
@@ -55,8 +58,27 @@ class CartScreen extends StatelessWidget {
   final VoidCallback? onBrowse;
 
   @override
+  State<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends State<CartScreen> {
+  DealerSuggester get _suggester =>
+      widget.dealerSuggester ?? suggestDealerForOrder;
+
+  @override
+  void initState() {
+    super.initState();
+    // The cart already tries when the first seed goes in; trying again here
+    // covers a cart restored from the phone, or a farmer who signed in since.
+    // It does nothing once a dealer is chosen.
+    CartScope.read(context).suggestDealer(_suggester);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final cart = CartScope.of(context);
+    final c = context.colors;
+    final embedded = widget.embedded;
     return Scaffold(
       appBar: embedded ? null : AppBar(title: Text(context.s.yourCart)),
       body: Column(
@@ -67,9 +89,20 @@ class CartScreen extends StatelessWidget {
           if (cart.dealer != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-              child: DealerBanner(
-                dealer: cart.dealer!,
-                onChange: () => _pickDealer(context),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DealerBanner(
+                    dealer: cart.dealer!,
+                    onChange: () => _pickDealer(context),
+                  ),
+                  if (cart.dealerSuggested) ...[
+                    const SizedBox(height: 6),
+                    Text(context.s.suggestedDealerNote,
+                        style: TextStyle(
+                            color: c.muted, fontSize: 12, height: 1.35)),
+                  ],
+                ],
               ),
             )
           else if (!cart.isEmpty)
@@ -87,7 +120,7 @@ class CartScreen extends StatelessWidget {
   }
 
   Future<void> _pickDealer(BuildContext context) =>
-      (dealerPicker ?? pickDealerForOrder)(context);
+      (widget.dealerPicker ?? pickDealerForOrder)(context);
 
   Widget _empty(BuildContext context) {
     final c = context.colors;
@@ -111,9 +144,9 @@ class CartScreen extends StatelessWidget {
               style: TextStyle(color: c.muted),
             ),
             const SizedBox(height: 22),
-            if (onBrowse != null)
+            if (widget.onBrowse != null)
               FilledButton.icon(
-                onPressed: onBrowse,
+                onPressed: widget.onBrowse,
                 icon: const Icon(Icons.storefront_outlined),
                 label: Text(s.seedShop),
               )
@@ -230,9 +263,9 @@ class CartScreen extends StatelessWidget {
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => CheckoutScreen(
-                        orderService: orderService,
-                        dealerPicker: dealerPicker,
-                        dealerSuggester: dealerSuggester),
+                        orderService: widget.orderService,
+                        dealerPicker: widget.dealerPicker,
+                        dealerSuggester: widget.dealerSuggester),
                   ),
                 ),
                 icon: const Icon(Icons.arrow_forward),

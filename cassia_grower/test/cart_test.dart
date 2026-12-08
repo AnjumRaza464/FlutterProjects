@@ -14,7 +14,6 @@ import 'package:cassia_grower/screens/cart_screen.dart';
 import 'package:cassia_grower/screens/checkout_screen.dart';
 import 'package:cassia_grower/screens/find_dealer_screen.dart';
 import 'package:cassia_grower/services/order_service.dart';
-import 'package:cassia_grower/services/suggested_dealer.dart';
 import 'package:cassia_grower/state/cart_controller.dart';
 import 'package:cassia_grower/state/cart_scope.dart';
 import 'package:cassia_grower/widgets/cart_button.dart';
@@ -388,6 +387,110 @@ void main() {
       });
     });
 
+    group('suggested dealer', () {
+      // The cart attaches the only dealer in the farmer's area by itself, the
+      // moment the first seed goes in; the farmer can still change it.
+      test('is attached when the first seed goes in', () async {
+        var asked = 0;
+        final cart = CartController(dealerSuggester: () async {
+          asked++;
+          return _dealer;
+        });
+        expect(cart.dealer, isNull);
+
+        cart.add(_tomato);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(asked, 1);
+        expect(cart.dealer?.uid, 'dealer-1');
+        expect(cart.dealerSuggested, isTrue);
+
+        // More seeds do not look again; the dealer is already attached.
+        cart.add(_okra);
+        await Future<void>.delayed(Duration.zero);
+        expect(asked, 1);
+      });
+
+      test('is not attached when the area has several dealers, or none',
+          () async {
+        final cart = CartController(dealerSuggester: () async => null)
+          ..add(_tomato);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(cart.dealer, isNull);
+        expect(cart.dealerSuggested, isFalse);
+      });
+
+      test('never replaces a dealer the farmer chose', () async {
+        final cart = CartController(dealerSuggester: () async => _dealer)
+          ..chooseDealer(_otherDealer)
+          ..add(_tomato);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(cart.dealer?.uid, 'dealer-2');
+        expect(cart.dealerSuggested, isFalse);
+      });
+
+      test('gives way to a dealer the farmer picks afterwards', () async {
+        final cart = CartController(dealerSuggester: () async => _dealer)
+          ..add(_tomato);
+        await Future<void>.delayed(Duration.zero);
+        expect(cart.dealerSuggested, isTrue);
+
+        cart.chooseDealer(_otherDealer);
+
+        expect(cart.dealer?.uid, 'dealer-2');
+        expect(cart.dealerSuggested, isFalse);
+      });
+
+      test('a choice made while the lookup runs wins', () async {
+        final lookup = Completer<OrderDealer?>();
+        final cart = CartController(dealerSuggester: () => lookup.future)
+          ..add(_tomato)
+          ..chooseDealer(_otherDealer);
+
+        lookup.complete(_dealer);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(cart.dealer?.uid, 'dealer-2');
+        expect(cart.dealerSuggested, isFalse);
+      });
+
+      test('one lookup runs at a time, and a failed one just means no pick',
+          () async {
+        var asked = 0;
+        final lookup = Completer<OrderDealer?>();
+        final cart = CartController(dealerSuggester: () {
+          asked++;
+          return lookup.future;
+        })
+          ..add(_tomato);
+        unawaited(cart.suggestDealer());
+        unawaited(cart.suggestDealer());
+        expect(asked, 1);
+
+        lookup.completeError(StateError('offline'));
+        await Future<void>.delayed(Duration.zero);
+        expect(cart.dealer, isNull);
+
+        // Asking again later (say, once signed in) is allowed.
+        await cart.suggestDealer(() async => _dealer);
+        expect(cart.dealer?.uid, 'dealer-1');
+        expect(cart.dealerSuggested, isTrue);
+      });
+
+      test('is cleared with the cart after an order', () async {
+        final cart = CartController(dealerSuggester: () async => _dealer)
+          ..add(_tomato);
+        await Future<void>.delayed(Duration.zero);
+
+        cart.clear();
+
+        expect(cart.dealer, isNull);
+        expect(cart.dealerSuggested, isFalse);
+      });
+    });
+
     group('syncWithCatalog', () {
       test('removes a variety that stopped being available, and says so', () {
         final cart = CartController()
@@ -577,6 +680,54 @@ void main() {
         (tester) async {
       await tester.pumpWidget(_app(CartController(), const CartScreen()));
       expect(find.text('Choose a dealer'), findsNothing);
+    });
+
+    testWidgets('shows the only dealer in the farmer\'s area, chosen for them',
+        (tester) async {
+      // The cart restored with seeds but no dealer yet (the farmer signed in
+      // since): opening it attaches the dealer and says it was chosen.
+      final cart = CartController()..add(_tomato);
+      var pickerOpened = 0;
+      await tester.pumpWidget(_app(
+        cart,
+        CartScreen(
+          dealerSuggester: () async => _dealer,
+          dealerPicker: (context) async {
+            pickerOpened++;
+            CartScope.read(context).chooseDealer(_otherDealer);
+          },
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(cart.dealer?.uid, 'dealer-1');
+      expect(find.text('Choose the dealer for your order'), findsNothing);
+      expect(find.text('Ordering from'), findsOneWidget);
+      expect(find.text('Hyd Seeds'), findsOneWidget);
+      expect(find.textContaining('The only dealer in your area, chosen for you'),
+          findsOneWidget);
+      expect(find.text('Hyd Seeds confirms the price on WhatsApp.'),
+          findsOneWidget);
+
+      // Change still lets the farmer pick anyone else; the note then goes.
+      await tester.tap(find.text('Change'));
+      await tester.pumpAndSettle();
+
+      expect(pickerOpened, 1);
+      expect(find.text('Badin Agro'), findsOneWidget);
+      expect(find.textContaining('chosen for you'), findsNothing);
+    });
+
+    testWidgets('with several dealers nearby the cart asks the farmer',
+        (tester) async {
+      final cart = CartController()..add(_tomato);
+      await tester.pumpWidget(_app(
+          cart, CartScreen(dealerSuggester: () async => null)));
+      await tester.pumpAndSettle();
+
+      expect(cart.dealer, isNull);
+      expect(find.text('Choose the dealer for your order'), findsOneWidget);
+      expect(find.text('Ordering from'), findsNothing);
     });
 
     testWidgets('a quantity can be typed for a large order', (tester) async {
