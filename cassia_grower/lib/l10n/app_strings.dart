@@ -3130,13 +3130,29 @@ class AppStrings {
   // change-secret-number sheet. Regional languages fall back to the Urdu
   // wording until their own is filled in.
   String get myProfile => _t('My profile', 'میری پروفائل');
-  String get editProfile => _t('Edit profile', 'پروفائل میں تبدیلی');
-  String get saveChanges => _t('Save changes', 'تبدیلیاں محفوظ کریں');
+  String get editProfile => _t('Edit profile', 'پروفائل میں تبدیلی',
+      sd: 'پروفائل ۾ تبديلي',
+      pa: 'پروفائل وچ تبدیلی',
+      ps: 'پروفایل سمون کړئ',
+      bal: 'پروفائل ءَ بدل کن اِت');
+  String get saveChanges => _t('Save changes', 'تبدیلیاں محفوظ کریں',
+      sd: 'تبديليون محفوظ ڪريو',
+      pa: 'تبدیلیاں محفوظ کرو',
+      ps: 'بدلونونه خوندي کړئ',
+      bal: 'بدلی آں محفوظ کن اِت');
   String get profileUpdated =>
-      _t('Profile updated.', 'پروفائل اپ ڈیٹ ہو گئی۔');
+      _t('Profile updated.', 'پروفائل اپ ڈیٹ ہو گئی۔',
+          sd: 'پروفائل اپڊيٽ ٿي وئي.',
+          pa: 'پروفائل اپ ڈیٹ ہو گئی۔',
+          ps: 'پروفایل تازه شو.',
+          bal: 'پروفائل اپ ڈیٹ بوت۔');
   String get loginNumberNote => _t(
       'This is your login number; it cannot be changed here.',
-      'یہ آپ کا لاگ اِن نمبر ہے؛ اسے یہاں تبدیل نہیں کیا جا سکتا۔');
+      'یہ آپ کا لاگ اِن نمبر ہے؛ اسے یہاں تبدیل نہیں کیا جا سکتا۔',
+      sd: 'هي اوهان جو لاگ اِن نمبر آهي؛ هتي تبديل نٿو ٿي سگهي.',
+      pa: 'ایہہ تہاڈا لاگ اِن نمبر اے؛ ایتھے تبدیل نئیں ہو سکدا۔',
+      ps: 'دا ستاسو د ننوتلو شمېره ده؛ دلته نه بدلېږي.',
+      bal: 'اے شمے لاگ اِن نمبر اِنت؛ ادا بدل نہ بیت۔');
   String get myOrders => _t('My orders', 'میرے آرڈرز');
   String get noOrdersYet => _t('No orders yet', 'ابھی کوئی آرڈر نہیں');
   String get noOrdersHint => _t(

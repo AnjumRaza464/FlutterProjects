@@ -97,24 +97,50 @@ service cloud.firestore {
     // 'pending' with zero balances) and may read their own account, but can
     // never change their balance, tier or awards — only an admin can. This
     // keeps the ledger trustworthy.
+    //
+    // A dealer may edit the details they typed on their application (the
+    // "Edit profile" button on their dashboard): only those keys, never the
+    // phone (their login), status, ledger, tier, awards or perks.
+    function isOwnDealer(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function editsOnlyDealerDetails() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'ownerName', 'businessName', 'city', 'district', 'shopAddress',
+        'products', 'notes', 'updatedAt'
+      ]);
+    }
     match /dealers/{uid} {
-      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
-      allow create: if isSignedIn()
-                    && request.auth.uid == uid
+      allow read: if isAdmin() || isOwnDealer(uid);
+      allow create: if isOwnDealer(uid)
                     && request.resource.data.status == 'pending'
                     && request.resource.data.outstandingBalance == 0
                     && request.resource.data.totalPurchases == 0;
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin()
+                    || (isOwnDealer(uid) && editsOnlyDealerDetails());
+      allow delete: if isAdmin();
     }
 
     // Public dealer directory: the safe, listable half of an approved dealer
     // (shop name, district, town, contact) that powers "Find a Dealer". An
     // admin writes an entry when they approve a dealer and removes it on
-    // rejection — never the dealer themselves — so a dealer's private ledger
-    // (in `dealers/{uid}`) is never exposed. Any signed-in farmer may read it.
+    // rejection, so a dealer's private ledger (in `dealers/{uid}`) is never
+    // exposed. Any signed-in farmer may read it.
+    //
+    // An approved dealer may refresh their own existing listing when they edit
+    // their profile, so Find a Dealer shows the same shop name, place and
+    // products as their dashboard. They can neither create a listing (only
+    // approval does) nor delete one, nor change its phone.
     match /dealer_directory/{uid} {
       allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+                    || (isOwnDealer(uid)
+                        && get(/databases/$(database)/documents/dealers/$(uid)).data.status == 'approved'
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                          'ownerName', 'businessName', 'town', 'district',
+                          'shopAddress', 'products'
+                        ]));
     }
   }
 }

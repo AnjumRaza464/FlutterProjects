@@ -106,6 +106,73 @@ class DealerAuthService {
     }
   }
 
+  /// Saves the details a dealer entered when they applied (owner name, shop,
+  /// location, products, notes). The phone is their login and the status,
+  /// ledger, tier and awards belong to the company, so none of those is
+  /// touched: a merge write changes only the application fields, and the
+  /// Firestore rules refuse anything else from a dealer.
+  ///
+  /// An approved dealer is also listed publicly in `dealer_directory`, which
+  /// farmers search in Find a Dealer. So when [approved] is true the same
+  /// details are mirrored there in the same batch, keeping the listing in
+  /// step with what the dealer sees on their own page.
+  Future<void> updateProfile({
+    required String uid,
+    required String ownerName,
+    required String businessName,
+    required String city,
+    required String district,
+    required String shopAddress,
+    required String products,
+    required String notes,
+    bool approved = false,
+  }) async {
+    try {
+      final batch = _db.batch();
+      batch.set(
+        _dealers.doc(uid),
+        {
+          'ownerName': ownerName,
+          'businessName': businessName,
+          'city': city,
+          'district': district,
+          'shopAddress': shopAddress,
+          'products': products,
+          'notes': notes,
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+      // Only an existing listing is refreshed: the rules let a dealer update
+      // their own listing but never create one (approval does that), and a
+      // dealer approved before the directory existed has none until the
+      // company relists them.
+      final listing =
+          _db.collection(CassiaAccounts.dealerDirectoryCollection).doc(uid);
+      if (approved && (await listing.get()).exists) {
+        batch.set(
+          listing,
+          {
+            'ownerName': ownerName,
+            'businessName': businessName,
+            'town': city,
+            'district': district,
+            'shopAddress': shopAddress,
+            'products': products,
+          },
+          SetOptions(merge: true),
+        );
+      }
+      await batch.commit();
+      final user = _auth.currentUser;
+      if (user != null && ownerName.isNotEmpty) {
+        await user.updateDisplayName(ownerName);
+      }
+    } catch (_) {
+      throw const AccountException(AccountError.other);
+    }
+  }
+
   /// The signed-in dealer's account, kept live.
   Stream<DealerAccount?> watchAccount(String uid) =>
       _dealers.doc(uid).snapshots().map(

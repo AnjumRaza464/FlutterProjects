@@ -428,7 +428,7 @@ class _DealerFormsState extends State<_DealerForms> {
 
 // ----------------------------------------------------------- dashboard
 
-class _DealerDashboard extends StatelessWidget {
+class _DealerDashboard extends StatefulWidget {
   const _DealerDashboard(
       {required this.uid, required this.service, this.orders});
 
@@ -437,12 +437,115 @@ class _DealerDashboard extends StatelessWidget {
   final OrderRepository? orders;
 
   @override
+  State<_DealerDashboard> createState() => _DealerDashboardState();
+}
+
+class _DealerDashboardState extends State<_DealerDashboard> {
+  // "Edit profile": the same in-place form a farmer gets on their account
+  // page, for the details the dealer typed when they applied.
+  bool _editing = false;
+  bool _saving = false;
+  String? _error;
+
+  final _owner = TextEditingController();
+  final _business = TextEditingController();
+  final _city = TextEditingController();
+  final _address = TextEditingController();
+  final _notes = TextEditingController();
+  String _district = '';
+
+  /// Products are stored as one comma-separated string (what the apply form
+  /// writes), so they are split back into pills here and joined on save.
+  final _products = <String>{};
+
+  @override
+  void dispose() {
+    for (final c in [_owner, _business, _city, _address, _notes]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  /// Fills the form from the dealer's current account, then opens it.
+  void _startEditing(DealerAccount a) {
+    _owner.text = a.ownerName;
+    _business.text = a.businessName;
+    _city.text = a.city;
+    _address.text = a.shopAddress;
+    _notes.text = a.notes;
+    _district = a.district;
+    _products
+      ..clear()
+      ..addAll(a.products
+          .split(',')
+          .map((p) => p.trim())
+          .where((p) => p.isNotEmpty));
+    setState(() {
+      _editing = true;
+      _error = null;
+    });
+  }
+
+  void _cancelEditing() {
+    setState(() {
+      _editing = false;
+      _error = null;
+    });
+  }
+
+  /// Same checks as the application form: a shop needs an owner, a name, a
+  /// district (so farmers can find it) and a town.
+  Future<void> _save(DealerAccount a) async {
+    final s = context.s;
+    if (_owner.text.trim().isEmpty) {
+      setState(() => _error = s.enterYourName);
+      return;
+    }
+    if (_business.text.trim().isEmpty) {
+      setState(() => _error = s.enterBusinessName);
+      return;
+    }
+    if (_district.isEmpty) {
+      setState(() => _error = s.chooseDistrictError);
+      return;
+    }
+    if (_city.text.trim().isEmpty) {
+      setState(() => _error = s.enterCityTown);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.service.updateProfile(
+        uid: widget.uid,
+        ownerName: _owner.text.trim(),
+        businessName: _business.text.trim(),
+        city: _city.text.trim(),
+        district: _district,
+        shopAddress: _address.text.trim(),
+        products: _products.join(', '),
+        notes: _notes.text.trim(),
+        approved: a.isApproved,
+      );
+      if (!mounted) return;
+      setState(() => _editing = false);
+      showToast(context, s.profileUpdated);
+    } on AccountException {
+      if (mounted) setState(() => _error = s.somethingWentWrong);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final s = context.s;
     final under = MediaQuery.paddingOf(context).bottom;
 
     return StreamBuilder<DealerAccount?>(
-      stream: service.watchAccount(uid),
+      stream: widget.service.watchAccount(widget.uid),
       builder: (context, snapshot) {
         if (!snapshot.hasData && snapshot.connectionState != ConnectionState.active) {
           return const _Spinner();
@@ -502,15 +605,25 @@ class _DealerDashboard extends StatelessWidget {
                 // an approved dealer is listed there, so only one can have any.
                 const SizedBox(height: 8),
                 SectionTitle(s.ordersFromFarmers),
-                DealerOrdersSection(uid: uid, orders: orders),
+                DealerOrdersSection(uid: widget.uid, orders: widget.orders),
               ],
               const SizedBox(height: 18),
               // The details the dealer entered when they applied — the dealer
-              // side of "see everything you put in". All read-only: changes to
-              // a listed dealer go through the company (the rules keep the
-              // ledger and directory admin-only).
-              _detailsCard(context, s, account),
-              const SizedBox(height: 14),
+              // side of "see everything you put in" — with an Edit profile
+              // button that opens them as a form, like a farmer's page. The
+              // ledger, tier and awards stay read-only (company-set).
+              if (_editing)
+                _editForm(s, account)
+              else ...[
+                _detailsCard(context, s, account),
+                const SizedBox(height: 14),
+                BlockButton(
+                  label: s.editProfile,
+                  outlined: true,
+                  onTap: () => _startEditing(account),
+                ),
+              ],
+              const SizedBox(height: 10),
               BlockButton(
                 label: s.changePassword,
                 outlined: true,
@@ -522,7 +635,7 @@ class _DealerDashboard extends StatelessWidget {
               label: s.signOut,
               outlined: true,
               onTap: () async {
-                await service.signOut();
+                await widget.service.signOut();
                 if (context.mounted) {
                   Navigator.of(context).maybePop();
                   showToast(context, s.signedOut);
@@ -587,7 +700,143 @@ class _DealerDashboard extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _ChangePasswordSheet(service: service),
+      builder: (_) => _ChangePasswordSheet(service: widget.service),
+    );
+  }
+
+  // ------------------------------------------------------------- edit form
+
+  Widget _editForm(AppStrings s, DealerAccount a) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(s.editProfile,
+            style: TextStyle(
+                color: c.ink, fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 14),
+        AccountField(
+          label: s.ownerName,
+          controller: _owner,
+          hint: s.fullName,
+          leading: '👤',
+          textInputAction: TextInputAction.next,
+        ),
+        const SizedBox(height: 14),
+        // The phone number is the dealer's login, so it is shown but not
+        // editable here.
+        _lockedPhone(s, a.phone),
+        const SizedBox(height: 14),
+        AccountField(
+          label: s.businessName,
+          controller: _business,
+          leading: '🏪',
+        ),
+        const SizedBox(height: 14),
+        DistrictPickerField(
+          value: _district,
+          onChanged: (v) => setState(() {
+            _district = v;
+            _error = null;
+          }),
+        ),
+        const SizedBox(height: 14),
+        AccountField(
+          label: s.cityTown,
+          controller: _city,
+          hint: s.cityTownHint,
+          leading: '🏙️',
+        ),
+        const SizedBox(height: 14),
+        AccountField(
+          label: s.shopAddress,
+          controller: _address,
+          leading: '🧭',
+          maxLines: 2,
+        ),
+        const SizedBox(height: 14),
+        ChoiceChipsField(
+          label: s.productsYouSell,
+          hint: s.productsHint,
+          choices: [
+            for (final crop in kCropChoices)
+              (
+                value: crop.en,
+                label: '${crop.emoji} ${s.isRtl ? crop.ur : crop.en}',
+              ),
+          ],
+          selected: _products,
+          onToggle: (value) => setState(() {
+            _products.contains(value)
+                ? _products.remove(value)
+                : _products.add(value);
+          }),
+          addHint: s.addProductHint,
+          addLabel: s.addLabel,
+          onAddCustom: (value) => setState(() => _products.add(value)),
+        ),
+        const SizedBox(height: 14),
+        AccountField(
+          label: s.notesOptional,
+          controller: _notes,
+          leading: '📝',
+          maxLines: 2,
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 14),
+          _ErrorText(_error!),
+        ],
+        const SizedBox(height: 18),
+        if (_saving)
+          const _Spinner()
+        else ...[
+          BlockButton(label: s.saveChanges, onTap: () => _save(a)),
+          const SizedBox(height: 10),
+          BlockButton(
+            label: s.cancel,
+            outlined: true,
+            onTap: _cancelEditing,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _lockedPhone(AppStrings s, String phone) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(s.mobileNumber,
+            style: TextStyle(
+                color: c.ink, fontSize: 13, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 7),
+        Container(
+          decoration: BoxDecoration(
+            color: c.background,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: c.line),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          child: Row(
+            children: [
+              const Text('📱', style: TextStyle(fontSize: 16)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(s.data(phone),
+                    style: TextStyle(
+                        color: c.muted,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600)),
+              ),
+              Icon(Icons.lock_outline, size: 16, color: c.muted),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(s.loginNumberNote,
+            style: TextStyle(color: c.muted, fontSize: 11)),
+      ],
     );
   }
 

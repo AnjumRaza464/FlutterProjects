@@ -26,6 +26,9 @@ class CassiaAccounts {
   static const String farmersCollection = 'farmers';
   static const String dealersCollection = 'dealers';
 
+  /// The public half of an approved dealer, searched in Find a Dealer.
+  static const String dealerDirectoryCollection = 'dealer_directory';
+
   /// Turns whatever the farmer typed into a plain number with Pakistan's
   /// country code and no spaces: `0325 5557303` → `923255557303`,
   /// `+92 325…` → `923255557303`. Used as the stable key for the account.
