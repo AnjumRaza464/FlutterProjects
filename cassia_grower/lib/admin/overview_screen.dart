@@ -81,23 +81,32 @@ class _OverviewViewState extends State<OverviewView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Welcome back 👋',
-                    style: TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        height: 1.1)),
+                const Text(
+                  'Welcome back 👋',
+                  style: TextStyle(
+                    fontSize: 25,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    height: 1.1,
+                  ),
+                ),
                 const SizedBox(height: 7),
-                Text('Here is how Cassia Seed is doing right now.',
-                    style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.92),
-                        fontSize: 14.5)),
+                Text(
+                  'Here is how Cassia Seed is doing right now.',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    fontSize: 14.5,
+                  ),
+                ),
                 const SizedBox(height: 3),
-                Text(_todayLabel(),
-                    style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.72),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600)),
+                Text(
+                  _todayLabel(),
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.72),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(height: 18),
                 Wrap(
                   spacing: 10,
@@ -130,7 +139,9 @@ class _OverviewViewState extends State<OverviewView> {
                 color: Colors.white.withValues(alpha: 0.16),
                 shape: BoxShape.circle,
                 border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.25), width: 1.5),
+                  color: Colors.white.withValues(alpha: 0.25),
+                  width: 1.5,
+                ),
               ),
               child: const Text('🌱', style: TextStyle(fontSize: 44)),
             ),
@@ -143,12 +154,27 @@ class _OverviewViewState extends State<OverviewView> {
 
   String _todayLabel() {
     const months = [
-      'January', 'February', 'March', 'April', 'May', 'June', 'July',
-      'August', 'September', 'October', 'November', 'December'
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
     ];
     const days = [
-      'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
-      'Sunday'
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
     ];
     final now = DateTime.now();
     return '${days[now.weekday - 1]}, ${now.day} ${months[now.month - 1]} '
@@ -185,8 +211,9 @@ class _OverviewViewState extends State<OverviewView> {
             stream: _orders,
             builder: (context, snap) {
               final all = snap.data ?? const <AdminOrder>[];
-              final fresh =
-                  all.where((o) => o.status == OrderStatus.placed).length;
+              final fresh = all
+                  .where((o) => o.status == OrderStatus.placed)
+                  .length;
               return _StatCard(
                 icon: Icons.receipt_long_outlined,
                 tint: const Color(0xFFC9A24B),
@@ -231,7 +258,9 @@ class _OverviewViewState extends State<OverviewView> {
         return Wrap(
           spacing: gap,
           runSpacing: gap,
-          children: [for (final card in cards) SizedBox(width: cardW, child: card)],
+          children: [
+            for (final card in cards) SizedBox(width: cardW, child: card),
+          ],
         );
       },
     );
@@ -239,8 +268,11 @@ class _OverviewViewState extends State<OverviewView> {
 
   // ------------------------------------------------------------- panels
 
-  Widget _twoColumns(BuildContext context,
-      {required Widget left, required Widget right}) {
+  Widget _twoColumns(
+    BuildContext context, {
+    required Widget left,
+    required Widget right,
+  }) {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < 820) {
@@ -278,9 +310,7 @@ class _OverviewViewState extends State<OverviewView> {
             return _empty('No orders yet.', c);
           }
           return Column(
-            children: [
-              for (final o in orders) _orderRow(context, o),
-            ],
+            children: [for (final o in orders) _orderRow(context, o)],
           );
         },
       ),
@@ -312,14 +342,20 @@ class _OverviewViewState extends State<OverviewView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        TextStyle(fontWeight: FontWeight.w700, color: c.ink)),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w700, color: c.ink),
+                ),
                 Text(
                   '${o.order.ref.isNotEmpty ? '${o.order.ref} · ' : ''}'
-                  '${o.order.totalQuantity} packs',
+                  '${o.order.totalQuantity} packs'
+                  // Which dealer it went to, so the dashboard says at a
+                  // glance who is handling it.
+                  '${o.viaDealer ? ' · via ${o.dealerLabel}' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: c.muted, fontSize: 12),
                 ),
               ],
@@ -360,8 +396,11 @@ class _OverviewViewState extends State<OverviewView> {
                       CircleAvatar(
                         radius: 18,
                         backgroundColor: c.gold.withValues(alpha: 0.18),
-                        child: Icon(Icons.store_outlined,
-                            size: 18, color: c.goldInk),
+                        child: Icon(
+                          Icons.store_outlined,
+                          size: 18,
+                          color: c.goldInk,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -369,12 +408,14 @@ class _OverviewViewState extends State<OverviewView> {
                           d.businessName.isNotEmpty
                               ? d.businessName
                               : (d.ownerName.isNotEmpty
-                                  ? d.ownerName
-                                  : 'New applicant'),
+                                    ? d.ownerName
+                                    : 'New applicant'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              fontWeight: FontWeight.w700, color: c.ink),
+                            fontWeight: FontWeight.w700,
+                            color: c.ink,
+                          ),
                         ),
                       ),
                       _pill('Pending', c.gold),
@@ -389,21 +430,23 @@ class _OverviewViewState extends State<OverviewView> {
   }
 
   Widget _empty(String text, AppPalette c) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 26),
-        child: Center(
-            child: Text(text, style: TextStyle(color: c.muted))),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 26),
+    child: Center(
+      child: Text(text, style: TextStyle(color: c.muted)),
+    ),
+  );
 
   Widget _pill(String label, Color color) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(99),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                color: color, fontWeight: FontWeight.w800, fontSize: 11)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(99),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 11),
+    ),
+  );
 }
 
 /// A pill button used inside the green hero banner. [filled] renders it as a
@@ -461,11 +504,14 @@ class _HeroActionState extends State<_HeroAction> {
             children: [
               Icon(widget.icon, size: 18, color: fg),
               const SizedBox(width: 8),
-              Text(widget.label,
-                  style: TextStyle(
-                      color: fg,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13.5)),
+              Text(
+                widget.label,
+                style: TextStyle(
+                  color: fg,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13.5,
+                ),
+              ),
             ],
           ),
         ),
@@ -517,7 +563,8 @@ class _StatCardState extends State<_StatCard> {
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-                color: _hover ? widget.tint.withValues(alpha: 0.5) : c.line),
+              color: _hover ? widget.tint.withValues(alpha: 0.5) : c.line,
+            ),
             boxShadow: [
               BoxShadow(
                 color: _hover
@@ -545,24 +592,30 @@ class _StatCardState extends State<_StatCard> {
                   AnimatedOpacity(
                     opacity: _hover ? 1 : 0,
                     duration: const Duration(milliseconds: 140),
-                    child: Icon(Icons.arrow_forward_rounded,
-                        color: widget.tint, size: 18),
+                    child: Icon(
+                      Icons.arrow_forward_rounded,
+                      color: widget.tint,
+                      size: 18,
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
-              Text(widget.value,
-                  style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
-                      color: c.ink,
-                      height: 1)),
+              Text(
+                widget.value,
+                style: TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                  color: c.ink,
+                  height: 1,
+                ),
+              ),
               const SizedBox(height: 4),
-              Text(widget.label,
-                  style:
-                      TextStyle(fontWeight: FontWeight.w700, color: c.ink)),
-              Text(widget.sub,
-                  style: TextStyle(color: c.muted, fontSize: 12)),
+              Text(
+                widget.label,
+                style: TextStyle(fontWeight: FontWeight.w700, color: c.ink),
+              ),
+              Text(widget.sub, style: TextStyle(color: c.muted, fontSize: 12)),
             ],
           ),
         ),
@@ -601,11 +654,14 @@ class _Panel extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(title,
-                    style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                        color: c.ink)),
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    color: c.ink,
+                  ),
+                ),
               ),
               if (actionLabel != null)
                 TextButton(onPressed: onAction, child: Text(actionLabel!)),

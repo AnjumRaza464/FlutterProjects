@@ -21,6 +21,22 @@ enum OrderStatus {
   static OrderStatus parse(Object? value) {
     return values.firstWhere((s) => s.value == value, orElse: () => placed);
   }
+
+  /// Whether this status is the end of the road: once an order is delivered
+  /// its status never changes again, not by an admin and not by the dealer.
+  /// The goods have changed hands, so any later change would only rewrite
+  /// what happened. The same rule is in the Firestore rules, so neither the
+  /// admin panel nor the dealer's app can do it through the API either.
+  bool get isFinal => this == delivered;
+
+  /// Whether an order in this status may be moved to [next].
+  bool canMoveTo(OrderStatus next) => next != this && !isFinal;
+
+  /// The statuses an order in this status may be moved to, in menu order.
+  List<OrderStatus> get nextOptions => [
+    for (final s in values)
+      if (canMoveTo(s)) s,
+  ];
 }
 
 /// An order as the admin panel sees it: what the farmer sent (see
@@ -82,9 +98,10 @@ class AdminOrder {
                   crop: _text(item['crop']),
                   packSize: _text(item['packSize']),
                   quantity: CartItem.clampQuantity(
-                      item['quantity'] is num
-                          ? (item['quantity'] as num).toInt()
-                          : 1),
+                    item['quantity'] is num
+                        ? (item['quantity'] as num).toInt()
+                        : 1,
+                  ),
                 ),
         ],
       ),
@@ -101,6 +118,16 @@ class AdminOrder {
   /// True when the farmer placed this order with a dealer rather than
   /// directly with Cassia Seed.
   bool get viaDealer => order.dealer != null;
+
+  /// The dealer's name for lists and filters. An order written without the
+  /// dealer's details still gets a readable label from the id it carries.
+  String get dealerLabel {
+    final d = order.dealer;
+    if (d == null) return '';
+    if (d.name.isNotEmpty) return d.name;
+    if (d.place.isNotEmpty) return d.place;
+    return 'Dealer ${d.uid.length > 6 ? d.uid.substring(0, 6) : d.uid}';
+  }
 
   /// The customer's number in the international form a WhatsApp link needs
   /// ("0300 1234567" → "923001234567"), or '' if it isn't a usable number.

@@ -9,18 +9,32 @@ import 'package:cassia_grower/screens/account/dealer_orders_section.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-AdminOrder _order(String id, {required String ref, required String name}) {
+AdminOrder _order(
+  String id, {
+  required String ref,
+  required String name,
+  OrderStatus status = OrderStatus.placed,
+}) {
   return AdminOrder(
     id: id,
+    status: status,
     createdAt: DateTime(2026, 11, 21),
     order: SeedOrder(
       ref: ref,
       dealer: const OrderDealer(uid: 'dealer-1', name: 'Hyd Seeds'),
       customer: CustomerDetails(
-          name: name, phone: '0300 1234567', city: 'Tando Jam', note: 'Soon'),
+        name: name,
+        phone: '0300 1234567',
+        city: 'Tando Jam',
+        note: 'Soon',
+      ),
       items: const [
-        CartItem(productId: 'tomato', name: 'Redo F1', packSize: '10 g',
-            quantity: 2),
+        CartItem(
+          productId: 'tomato',
+          name: 'Redo F1',
+          packSize: '10 g',
+          quantity: 2,
+        ),
       ],
     ),
   );
@@ -44,13 +58,15 @@ class _FakeOrders extends OrderRepository {
 }
 
 Future<void> _show(WidgetTester tester, OrderRepository orders) async {
-  await tester.pumpWidget(MaterialApp(
-    home: Scaffold(
-      body: ListView(
-        children: [DealerOrdersSection(uid: 'dealer-1', orders: orders)],
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: ListView(
+          children: [DealerOrdersSection(uid: 'dealer-1', orders: orders)],
+        ),
       ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
 }
 
@@ -75,6 +91,46 @@ void main() {
       expect(find.textContaining('your shop'), findsOneWidget);
     });
 
+    testWidgets('filters by status, with a count on each chip', (
+      tester,
+    ) async {
+      await _show(
+        tester,
+        _FakeOrders([
+          _order('a', ref: 'CS-1', name: 'Ali'),
+          _order('b', ref: 'CS-2', name: 'Bano', status: OrderStatus.delivered),
+          _order('c', ref: 'CS-3', name: 'Chand'),
+        ]),
+      );
+
+      expect(find.text('All (3)'), findsOneWidget);
+      expect(find.text('New (2)'), findsOneWidget);
+      expect(find.text('Confirmed (0)'), findsOneWidget);
+      expect(find.text('Delivered (1)'), findsOneWidget);
+      expect(find.text('CS-1'), findsOneWidget);
+      expect(find.text('CS-2'), findsOneWidget);
+
+      await tester.tap(find.text('Delivered (1)'));
+      await tester.pumpAndSettle();
+      expect(find.text('CS-2'), findsOneWidget);
+      expect(find.text('CS-1'), findsNothing);
+      expect(find.text('CS-3'), findsNothing);
+
+      // A status with nothing in it says so instead of going blank.
+      await tester.ensureVisible(find.text('Cancelled (0)'));
+      await tester.tap(find.text('Cancelled (0)'));
+      await tester.pumpAndSettle();
+      expect(find.text('No cancelled orders.'), findsOneWidget);
+      expect(find.text('CS-2'), findsNothing);
+
+      await tester.ensureVisible(find.text('All (3)'));
+      await tester.tap(find.text('All (3)'));
+      await tester.pumpAndSettle();
+      expect(find.text('CS-1'), findsOneWidget);
+      expect(find.text('CS-2'), findsOneWidget);
+      expect(find.text('CS-3'), findsOneWidget);
+    });
+
     testWidgets('the status pill marks an order confirmed', (tester) async {
       final orders = _FakeOrders([_order('a', ref: 'CS-1', name: 'Ali')]);
       await _show(tester, orders);
@@ -89,6 +145,28 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(orders.statusChanges, {'a': OrderStatus.confirmed});
+    });
+
+    testWidgets('a delivered order has no status menu at all', (tester) async {
+      final orders = _FakeOrders([
+        _order('a', ref: 'CS-1', name: 'Ali', status: OrderStatus.delivered),
+      ]);
+      await _show(tester, orders);
+
+      // The pill is locked: no "Change status" menu, a lock icon, and a
+      // tooltip explaining why.
+      expect(find.byTooltip('Change status'), findsNothing);
+      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(
+        find.byTooltip("Delivered orders can't be changed"),
+        findsOneWidget,
+      );
+
+      // Tapping the pill opens nothing and changes nothing.
+      await tester.tap(find.text('Delivered'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Mark as'), findsNothing);
+      expect(orders.statusChanges, isEmpty);
     });
 
     testWidgets('a read failure shows a gentle note', (tester) async {

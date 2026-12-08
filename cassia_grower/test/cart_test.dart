@@ -10,6 +10,8 @@ import 'package:cassia_grower/models/cart_item.dart';
 import 'package:cassia_grower/models/product.dart';
 import 'package:cassia_grower/models/seed_order.dart';
 import 'package:cassia_grower/screens/cart_screen.dart';
+import 'package:cassia_grower/screens/checkout_screen.dart';
+import 'package:cassia_grower/screens/find_dealer_screen.dart';
 import 'package:cassia_grower/services/order_service.dart';
 import 'package:cassia_grower/state/cart_controller.dart';
 import 'package:cassia_grower/state/cart_scope.dart';
@@ -73,7 +75,8 @@ Widget _app(CartController cart, Widget home) {
 }
 
 /// Opens checkout from the cart on a screen tall enough to show the whole
-/// form, and fills in the farmer's details.
+/// form, and fills in the farmer's details. With a [dealerPicker], checkout is
+/// opened directly so the picker (a stand-in for Find a Dealer) can be used.
 Future<void> _openCheckout(
   WidgetTester tester,
   CartController cart,
@@ -81,11 +84,17 @@ Future<void> _openCheckout(
   String name = 'Ali Khan',
   String phone = '0300 1234567',
   String city = 'Tando Allahyar',
+  DealerPicker? dealerPicker,
 }) async {
-  await tester.binding.setSurfaceSize(const Size(480, 1400));
+  await tester.binding.setSurfaceSize(const Size(480, 1600));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  await tester.pumpWidget(_app(cart, CartScreen(orderService: orders)));
-  await tester.tap(find.text('Continue'));
+  if (dealerPicker == null) {
+    await tester.pumpWidget(_app(cart, CartScreen(orderService: orders)));
+    await tester.tap(find.text('Continue'));
+  } else {
+    await tester.pumpWidget(_app(cart,
+        CheckoutScreen(orderService: orders, dealerPicker: dealerPicker)));
+  }
   await tester.pumpAndSettle();
   await tester.enterText(find.widgetWithText(TextFormField, 'Your name'), name);
   await tester.enterText(
@@ -494,6 +503,54 @@ void main() {
       expect(find.text('2 varieties • 3 packs'), findsOneWidget);
     });
 
+    testWidgets('offers to choose a dealer while the order goes to Cassia',
+        (tester) async {
+      const dealer = OrderDealer(
+          uid: 'dealer-1', name: 'Hyd Seeds', place: 'Tando Jam · Hyderabad');
+      final cart = CartController()..add(_tomato);
+      var pickerOpened = 0;
+      await tester.pumpWidget(_app(
+        cart,
+        CartScreen(dealerPicker: (context) async {
+          pickerOpened++;
+          CartScope.read(context).chooseDealer(dealer);
+        }),
+      ));
+
+      expect(find.text('Sending to Cassia Seed directly'), findsOneWidget);
+      expect(find.text('Choose a dealer'), findsOneWidget);
+      expect(find.text('Cassia Seed confirms the price on WhatsApp.'),
+          findsOneWidget);
+      expect(find.text('Ordering from'), findsNothing);
+
+      await tester.tap(find.text('Choose a dealer'));
+      await tester.pumpAndSettle();
+
+      // The card gives way to the banner, and the price line names the dealer.
+      expect(pickerOpened, 1);
+      expect(find.text('Choose a dealer'), findsNothing);
+      expect(find.text('Ordering from'), findsOneWidget);
+      expect(find.text('Hyd Seeds'), findsOneWidget);
+      expect(find.text('Hyd Seeds confirms the price on WhatsApp.'),
+          findsOneWidget);
+
+      // "Change" picks again; the X goes back to Cassia Seed.
+      await tester.tap(find.text('Change'));
+      await tester.pumpAndSettle();
+      expect(pickerOpened, 2);
+
+      await tester.tap(find.byTooltip('Send to Cassia Seed instead'));
+      await tester.pumpAndSettle();
+      expect(cart.dealer, isNull);
+      expect(find.text('Choose a dealer'), findsOneWidget);
+    });
+
+    testWidgets('an empty cart does not offer to choose a dealer',
+        (tester) async {
+      await tester.pumpWidget(_app(CartController(), const CartScreen()));
+      expect(find.text('Choose a dealer'), findsNothing);
+    });
+
     testWidgets('a quantity can be typed for a large order', (tester) async {
       final cart = CartController()..add(_tomato);
       await tester.pumpWidget(_app(cart, const CartScreen()));
@@ -673,7 +730,8 @@ void main() {
       // The farmer is shown where the order is going.
       expect(find.text('Ordering from'), findsOneWidget);
       expect(find.text('Hyd Seeds'), findsOneWidget);
-      expect(find.textContaining('a Cassia Seed dealer'), findsOneWidget);
+      expect(find.textContaining('Hyd Seeds, a Cassia Seed dealer'),
+          findsOneWidget);
 
       await _tapSend(tester);
 
@@ -682,6 +740,75 @@ void main() {
       expect(find.textContaining('Hyd Seeds will reply'), findsOneWidget);
       // The choice was for this order only.
       expect(cart.dealer, isNull);
+    });
+
+    testWidgets('checkout sends to Cassia Seed directly unless a dealer is picked',
+        (tester) async {
+      final cart = CartController()..add(_tomato);
+      final orders = _FakeOrders();
+      await _openCheckout(tester, cart, orders);
+
+      // Both ways of ordering are offered, with direct selected.
+      expect(find.text('Send order to'), findsOneWidget);
+      expect(find.text('Cassia Seed directly'), findsOneWidget);
+      expect(find.text('A dealer near me'), findsOneWidget);
+      expect(find.text('Ordering from'), findsNothing);
+
+      await _tapSend(tester);
+      expect(orders.saved.single.dealer, isNull);
+    });
+
+    testWidgets('a dealer can be picked at checkout, after the cart is filled',
+        (tester) async {
+      const dealer = OrderDealer(
+          uid: 'dealer-1', name: 'Hyd Seeds', place: 'Tando Jam · Hyderabad');
+      final cart = CartController()..add(_tomato);
+      final orders = _FakeOrders();
+      var pickerOpened = 0;
+      await _openCheckout(tester, cart, orders, dealerPicker: (context) async {
+        // Stands in for Find a Dealer: the farmer taps "Order from this
+        // dealer" there, which sets the cart's dealer and comes back.
+        pickerOpened++;
+        CartScope.read(context).chooseDealer(dealer);
+      });
+
+      await tester.tap(find.text('A dealer near me'));
+      await tester.pumpAndSettle();
+
+      expect(pickerOpened, 1);
+      expect(find.text('Ordering from'), findsOneWidget);
+      expect(find.text('Hyd Seeds'), findsOneWidget);
+      expect(find.textContaining('Hyd Seeds, a Cassia Seed dealer'),
+          findsOneWidget);
+      // With a dealer chosen, the option offers to change dealer.
+      expect(find.text('Change'), findsOneWidget);
+
+      await tester.tap(find.text('Change'));
+      await tester.pumpAndSettle();
+      expect(pickerOpened, 2);
+
+      await _tapSend(tester);
+      expect(orders.saved.single.dealer?.uid, 'dealer-1');
+      expect(orders.opened.single.dealer?.name, 'Hyd Seeds');
+    });
+
+    testWidgets('choosing Cassia Seed directly drops the picked dealer',
+        (tester) async {
+      final cart = CartController()
+        ..add(_tomato)
+        ..chooseDealer(const OrderDealer(uid: 'dealer-1', name: 'Hyd Seeds'));
+      final orders = _FakeOrders();
+      await _openCheckout(tester, cart, orders);
+
+      await tester.tap(find.text('Cassia Seed directly'));
+      await tester.pumpAndSettle();
+
+      expect(cart.dealer, isNull);
+      expect(find.text('Ordering from'), findsNothing);
+      expect(find.text('Change'), findsNothing);
+
+      await _tapSend(tester);
+      expect(orders.saved.single.dealer, isNull);
     });
 
     testWidgets('the dealer can be dropped at checkout to order from Cassia',

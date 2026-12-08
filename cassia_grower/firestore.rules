@@ -44,6 +44,15 @@ service cloud.firestore {
         return isSignedIn() && resource.data.dealerUid == request.auth.uid;
       }
 
+      // Once an order is delivered its status is final — for the dealer and
+      // for an admin alike. The goods have changed hands, so any later status
+      // change would only rewrite what happened. Other fields may still be
+      // edited by an admin; only the status is locked.
+      function changesDeliveredStatus() {
+        return resource.data.get('status', '') == 'delivered'
+          && request.resource.data.get('status', '') != 'delivered';
+      }
+
       allow create: if request.resource.data.status == 'new'
                     && request.resource.data.customer is map
                     && request.resource.data.items is list
@@ -58,12 +67,13 @@ service cloud.firestore {
       allow read: if isAdmin()
                   || (isSignedIn() && resource.data.uid == request.auth.uid)
                   || isOwnDealerOrder();
-      allow update: if isAdmin()
+      allow update: if !changesDeliveredStatus()
+                    && (isAdmin()
                     || (isOwnDealerOrder()
                         && request.resource.data.diff(resource.data).affectedKeys()
                             .hasOnly(['status', 'statusUpdatedAt'])
                         && request.resource.data.status in
-                            ['new', 'confirmed', 'delivered', 'cancelled']);
+                            ['new', 'confirmed', 'delivered', 'cancelled']));
       allow delete: if isAdmin();
     }
 

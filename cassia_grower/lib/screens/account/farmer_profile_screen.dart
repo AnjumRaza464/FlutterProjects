@@ -276,8 +276,10 @@ class _FarmerProfileViewState extends State<FarmerProfileView> {
             Text(emoji, style: const TextStyle(fontSize: 18)),
             const SizedBox(width: 12),
             Text(label, style: TextStyle(color: c.muted, fontSize: 13)),
-            const Spacer(),
-            Flexible(
+            const SizedBox(width: 12),
+            // A Spacer plus a Flexible both get flex 1, which parks the value
+            // in the middle of the row. One Expanded keeps it at the end.
+            Expanded(
               child: Text(value,
                   textAlign: TextAlign.end,
                   style:

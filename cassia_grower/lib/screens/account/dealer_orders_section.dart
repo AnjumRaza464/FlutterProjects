@@ -7,6 +7,7 @@ import '../../services/launchers.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_palette.dart';
 import '../../widgets/cassia_ui.dart';
+import '../shop_screen.dart' show ShopChip;
 
 /// The orders farmers placed with the signed-in dealer through "Find a
 /// Dealer", newest first, on the dealer's dashboard.
@@ -30,8 +31,12 @@ class DealerOrdersSection extends StatefulWidget {
 class _DealerOrdersSectionState extends State<DealerOrdersSection> {
   late final OrderRepository _orders = widget.orders ?? OrderRepository();
   // Held here so rebuilding the dashboard doesn't restart the live query.
-  late final Stream<List<AdminOrder>> _stream =
-      _orders.watchForDealer(widget.uid);
+  late final Stream<List<AdminOrder>> _stream = _orders.watchForDealer(
+    widget.uid,
+  );
+
+  /// The status being shown; null shows every order.
+  OrderStatus? _filter;
 
   Future<void> _setStatus(AdminOrder order, OrderStatus status) async {
     final s = context.s;
@@ -68,27 +73,65 @@ class _DealerOrdersSectionState extends State<DealerOrdersSection> {
         if (list.isEmpty) {
           return _Note(title: s.noOrdersYet, hint: s.noDealerOrdersHint);
         }
+        final shown = _filter == null
+            ? list
+            : list.where((o) => o.status == _filter).toList();
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final order in list)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _DealerOrderCard(order: order, onStatus: _setStatus),
-              ),
+            _filterRow(s, list),
+            const SizedBox(height: 12),
+            if (shown.isEmpty)
+              _Note(title: s.noOrdersWithStatus(orderStatusLabel(s, _filter!)))
+            else
+              for (final order in shown)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _DealerOrderCard(order: order, onStatus: _setStatus),
+                ),
           ],
         );
       },
+    );
+  }
+
+  /// One chip per status with how many orders are in it, so a dealer with a
+  /// long list can look at just the new ones (or the delivered ones) at a
+  /// time. The same statuses and counts the company sees in the admin panel.
+  Widget _filterRow(AppStrings s, List<AdminOrder> all) {
+    int count(OrderStatus status) =>
+        all.where((o) => o.status == status).length;
+    // Scrolls sideways rather than wrapping: five chips with counts don't fit
+    // across a phone, and the Shop's filter row already works this way.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        children: [
+          ShopChip(
+            label: '${s.allOrdersFilter} (${all.length})',
+            selected: _filter == null,
+            onTap: () => setState(() => _filter = null),
+          ),
+          for (final status in OrderStatus.values)
+            ShopChip(
+              label: '${orderStatusLabel(s, status)} (${count(status)})',
+              selected: _filter == status,
+              onTap: () => setState(() => _filter = status),
+            ),
+        ],
+      ),
     );
   }
 }
 
 /// The label a farmer or dealer sees for an order status, in their language.
 String orderStatusLabel(AppStrings s, OrderStatus status) => switch (status) {
-      OrderStatus.placed => s.orderStatusNew,
-      OrderStatus.confirmed => s.orderStatusConfirmed,
-      OrderStatus.delivered => s.orderStatusDelivered,
-      OrderStatus.cancelled => s.orderStatusCancelled,
-    };
+  OrderStatus.placed => s.orderStatusNew,
+  OrderStatus.confirmed => s.orderStatusConfirmed,
+  OrderStatus.delivered => s.orderStatusDelivered,
+  OrderStatus.cancelled => s.orderStatusCancelled,
+};
 
 Color orderStatusColor(BuildContext context, OrderStatus status) =>
     switch (status) {
@@ -127,14 +170,19 @@ class _DealerOrderCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(s.data(order.order.ref),
-                        style: TextStyle(
-                            color: c.ink,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15)),
+                    Text(
+                      s.data(order.order.ref),
+                      style: TextStyle(
+                        color: c.ink,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
+                    ),
                     if (order.createdAt != null)
-                      Text(s.data(_formatDate(order.createdAt!)),
-                          style: TextStyle(color: c.muted, fontSize: 12)),
+                      Text(
+                        s.data(_formatDate(order.createdAt!)),
+                        style: TextStyle(color: c.muted, fontSize: 12),
+                      ),
                   ],
                 ),
               ),
@@ -150,8 +198,10 @@ class _DealerOrderCard extends StatelessWidget {
             style: TextStyle(color: c.ink, fontWeight: FontWeight.w700),
           ),
           if (customer.phone.isNotEmpty)
-            Text(s.data(customer.phone),
-                style: TextStyle(color: c.ink, fontSize: 13)),
+            Text(
+              s.data(customer.phone),
+              style: TextStyle(color: c.ink, fontSize: 13),
+            ),
           Divider(height: 20, color: c.line),
           for (final item in order.order.items)
             Padding(
@@ -168,19 +218,23 @@ class _DealerOrderCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Text('× ${item.quantity}',
-                      style: TextStyle(
-                          color: c.ink, fontWeight: FontWeight.w700)),
+                  Text(
+                    '× ${item.quantity}',
+                    style: TextStyle(color: c.ink, fontWeight: FontWeight.w700),
+                  ),
                 ],
               ),
             ),
           if (customer.note.isNotEmpty) ...[
             const SizedBox(height: 4),
-            Text(customer.note,
-                style: TextStyle(
-                    color: c.muted,
-                    fontSize: 13,
-                    fontStyle: FontStyle.italic)),
+            Text(
+              customer.note,
+              style: TextStyle(
+                color: c.muted,
+                fontSize: 13,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
           ],
           if (customer.phone.isNotEmpty) ...[
             const SizedBox(height: 4),
@@ -214,7 +268,9 @@ class _DealerOrderCard extends StatelessWidget {
   }
 }
 
-/// The order's status as a coloured pill; tapping it offers the others.
+/// The order's status as a coloured pill; tapping it offers the statuses it
+/// may still move to. A delivered order is final, so its pill has no menu:
+/// a lock instead of the arrow, and a tooltip saying why.
 class _StatusMenu extends StatelessWidget {
   const _StatusMenu({required this.order, required this.onStatus});
 
@@ -225,34 +281,50 @@ class _StatusMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s;
     final color = orderStatusColor(context, order.status);
+    final isFinal = order.status.isFinal;
+    final pill = Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            orderStatusLabel(s, order.status),
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          if (isFinal)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 4, end: 2),
+              child: Icon(Icons.lock_outline, color: color, size: 14),
+            )
+          else
+            Icon(Icons.arrow_drop_down, color: color, size: 18),
+        ],
+      ),
+    );
+    if (isFinal) {
+      return Tooltip(message: s.deliveredOrderLocked, child: pill);
+    }
     return PopupMenuButton<OrderStatus>(
       tooltip: s.changeStatus,
       onSelected: (status) => onStatus(order, status),
+      // Only the statuses this order may still move to.
       itemBuilder: (_) => [
-        for (final status in OrderStatus.values)
-          if (status != order.status)
-            PopupMenuItem(
-              value: status,
-              child: Text(s.markAs(orderStatusLabel(s, status))),
-            ),
+        for (final status in order.status.nextOptions)
+          PopupMenuItem(
+            value: status,
+            child: Text(s.markAs(orderStatusLabel(s, status))),
+          ),
       ],
-      child: Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 4, 4),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: color.withValues(alpha: 0.5)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(orderStatusLabel(s, order.status),
-                style: TextStyle(
-                    color: color, fontSize: 11, fontWeight: FontWeight.w800)),
-            Icon(Icons.arrow_drop_down, color: color, size: 18),
-          ],
-        ),
-      ),
+      child: pill,
     );
   }
 }
@@ -278,14 +350,18 @@ class _Note extends StatelessWidget {
         children: [
           Text('🧾', style: TextStyle(fontSize: 28, color: c.muted)),
           const SizedBox(height: 6),
-          Text(title,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: c.ink, fontWeight: FontWeight.w700)),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: c.ink, fontWeight: FontWeight.w700),
+          ),
           if (hint != null) ...[
             const SizedBox(height: 2),
-            Text(hint!,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: c.muted, fontSize: 12)),
+            Text(
+              hint!,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: c.muted, fontSize: 12),
+            ),
           ],
         ],
       ),

@@ -16,6 +16,19 @@ import '../widgets/district_picker.dart';
 import 'account/farmer_auth_screen.dart';
 import 'cart_screen.dart';
 
+/// Opens a screen where the farmer picks the dealer for the current order,
+/// and completes once they are back. The cart's dealer is what changes;
+/// nothing is returned. The cart and checkout take one of these so tests can
+/// stand in for Find a Dealer, which needs Firebase.
+typedef DealerPicker = Future<void> Function(BuildContext context);
+
+/// The real [DealerPicker]: Find a Dealer in pick mode, where "Order from this
+/// dealer" comes straight back with the cart's dealer set.
+Future<void> pickDealerForOrder(BuildContext context) {
+  return Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => const FindDealerScreen(pickForOrder: true)));
+}
+
 /// "Find a Dealer": shows the signed-in farmer the seed dealers closest to
 /// them — the dealers in their own district, with those in the same town
 /// first. Reached from the 📍 tile on Home.
@@ -23,12 +36,25 @@ import 'cart_screen.dart';
 /// A farmer must be signed in (so we know their district and town, and so they
 /// may read the public dealer directory). A farmer who registered before these
 /// fields existed can set their area here; it is saved back to their profile.
+///
+/// Checkout opens the same screen with [pickForOrder] on, to choose who an
+/// order already in the cart goes to. "Order from this dealer" then returns to
+/// checkout instead of opening the cart.
 class FindDealerScreen extends StatelessWidget {
-  const FindDealerScreen({super.key, this.farmerService, this.finder});
+  const FindDealerScreen({
+    super.key,
+    this.farmerService,
+    this.finder,
+    this.pickForOrder = false,
+  });
 
   /// Replaceable in tests; default to Firebase-backed services.
   final FarmerAuthService? farmerService;
   final FindDealerService? finder;
+
+  /// True when opened from checkout to pick the dealer for the current order,
+  /// so choosing one goes back there rather than pushing the cart on top.
+  final bool pickForOrder;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +67,12 @@ class FindDealerScreen extends StatelessWidget {
         builder: (context, snapshot) {
           final user = snapshot.data;
           if (CassiaAccounts.roleOf(user) == AccountRole.farmer) {
-            return _FarmerFinder(uid: user!.uid, farmer: farmer, finder: find);
+            return _FarmerFinder(
+              uid: user!.uid,
+              farmer: farmer,
+              finder: find,
+              pickForOrder: pickForOrder,
+            );
           }
           return const _LoginPrompt();
         },
@@ -124,12 +155,17 @@ class _LoginPrompt extends StatelessWidget {
 // --------------------------------------------------------- farmer view
 
 class _FarmerFinder extends StatefulWidget {
-  const _FarmerFinder(
-      {required this.uid, required this.farmer, required this.finder});
+  const _FarmerFinder({
+    required this.uid,
+    required this.farmer,
+    required this.finder,
+    required this.pickForOrder,
+  });
 
   final String uid;
   final FarmerAuthService farmer;
   final FindDealerService finder;
+  final bool pickForOrder;
 
   @override
   State<_FarmerFinder> createState() => _FarmerFinderState();
@@ -301,6 +337,7 @@ class _FarmerFinderState extends State<_FarmerFinder> {
                   dealer: d,
                   sameTown: wantedTown.isNotEmpty &&
                       DealerListing.normalizePlace(d.town) == wantedTown,
+                  pickForOrder: widget.pickForOrder,
                 ),
                 const SizedBox(height: 12),
               ],
@@ -317,7 +354,11 @@ class _FarmerFinderState extends State<_FarmerFinder> {
               SectionTitle(near.isEmpty ? s.allDealers : s.otherDealers),
               const SizedBox(height: 2),
               for (final d in rest) ...[
-                _DealerCard(dealer: d, sameTown: false),
+                _DealerCard(
+                  dealer: d,
+                  sameTown: false,
+                  pickForOrder: widget.pickForOrder,
+                ),
                 const SizedBox(height: 12),
               ],
             ],
@@ -337,17 +378,32 @@ class _FarmerFinderState extends State<_FarmerFinder> {
 // ----------------------------------------------------------- dealer card
 
 class _DealerCard extends StatelessWidget {
-  const _DealerCard({required this.dealer, required this.sameTown});
+  const _DealerCard({
+    required this.dealer,
+    required this.sameTown,
+    required this.pickForOrder,
+  });
 
   final DealerListing dealer;
   final bool sameTown;
+  final bool pickForOrder;
 
-  /// Makes this dealer the one the cart's next order goes to, then opens the
-  /// cart. The order itself is built the usual way (Shop → cart → checkout);
-  /// only its recipient changes, and the dealer sees it on their dashboard.
+  /// Makes this dealer the one the cart's next order goes to. The order itself
+  /// is built the usual way (Shop → cart → checkout); only its recipient
+  /// changes, and the dealer sees it on their dashboard.
+  ///
+  /// From Home this opens the cart so the farmer can add seeds. From checkout
+  /// ([pickForOrder]) the cart is already full, so it goes back there instead
+  /// of stacking a second cart on top.
   void _orderFromDealer(BuildContext context) {
     CartScope.read(context).chooseDealer(dealer.toOrderDealer());
-    showToast(context, context.s.dealerChosenToast(dealer.displayName));
+    final s = context.s;
+    if (pickForOrder) {
+      showToast(context, s.dealerPickedToast(dealer.displayName));
+      Navigator.of(context).pop();
+      return;
+    }
+    showToast(context, s.dealerChosenToast(dealer.displayName));
     Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => const CartScreen()));
   }

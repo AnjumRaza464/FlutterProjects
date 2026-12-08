@@ -13,22 +13,30 @@ import '../widgets/product_image.dart';
 import '../widgets/quantity_stepper.dart';
 import '../widgets/removed_notice.dart';
 import 'checkout_screen.dart';
+import 'find_dealer_screen.dart';
 
-/// The cart: every variety the farmer has picked, with its quantity.
+/// The cart: every variety the farmer has picked, with its quantity, and who
+/// the order will go to (Cassia Seed directly, or a dealer near the farmer).
 ///
-/// There are no prices here — Cassia Seed confirms them on WhatsApp once the
-/// order is sent. Only available varieties can ever be listed: the cart drops
-/// a line as soon as its variety stops being available (see [RemovedNotice]).
+/// There are no prices here — Cassia Seed, or the dealer, confirms them on
+/// WhatsApp once the order is sent. Only available varieties can ever be
+/// listed: the cart drops a line as soon as its variety stops being available
+/// (see [RemovedNotice]).
 class CartScreen extends StatelessWidget {
   const CartScreen({
     super.key,
     this.orderService,
+    this.dealerPicker,
     this.embedded = false,
     this.onBrowse,
   });
 
   /// Passed on to checkout. Replaceable in tests.
   final OrderService? orderService;
+
+  /// Replaceable in tests; defaults to opening Find a Dealer, which needs
+  /// Firebase. Also passed on to checkout.
+  final DealerPicker? dealerPicker;
 
   /// True when shown as the "Order" tab under the app's shared header: the
   /// screen then has no bar of its own and shows a page title instead.
@@ -54,7 +62,13 @@ class CartScreen extends StatelessWidget {
               child: DealerBanner(
                 dealer: cart.dealer!,
                 onRemove: () => cart.chooseDealer(null),
+                onChange: () => _pickDealer(context),
               ),
+            )
+          else if (!cart.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+              child: _ChooseDealerCard(onTap: () => _pickDealer(context)),
             ),
           Expanded(
             child: cart.isEmpty ? _empty(context) : _lines(context, cart),
@@ -64,6 +78,9 @@ class CartScreen extends StatelessWidget {
       bottomNavigationBar: cart.isEmpty ? null : _continueBar(context, cart),
     );
   }
+
+  Future<void> _pickDealer(BuildContext context) =>
+      (dealerPicker ?? pickDealerForOrder)(context);
 
   Widget _empty(BuildContext context) {
     final c = context.colors;
@@ -196,14 +213,18 @@ class CartScreen extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                s.priceConfirmedOnWhatsApp,
+                cart.dealer == null
+                    ? s.priceConfirmedOnWhatsApp
+                    : s.priceConfirmedByDealer(cart.dealer!.name),
                 style: TextStyle(color: c.muted, fontSize: 12),
               ),
               const SizedBox(height: 10),
               FilledButton.icon(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => CheckoutScreen(orderService: orderService),
+                    builder: (_) => CheckoutScreen(
+                        orderService: orderService,
+                        dealerPicker: dealerPicker),
                   ),
                 ),
                 icon: const Icon(Icons.arrow_forward),
@@ -211,6 +232,62 @@ class CartScreen extends StatelessWidget {
                 style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(50)),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown above the lines when no dealer is chosen: the order is going to
+/// Cassia Seed directly, and the farmer can pick a dealer near them instead.
+/// It sits where the dealer banner appears once one is chosen.
+class _ChooseDealerCard extends StatelessWidget {
+  const _ChooseDealerCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final s = context.s;
+    return Material(
+      color: c.card,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 10, 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: c.line),
+          ),
+          child: Row(
+            children: [
+              const Text('🏪', style: TextStyle(fontSize: 20)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.sendingToCassiaDirectly,
+                        style: TextStyle(
+                            color: c.ink,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13)),
+                    const SizedBox(height: 2),
+                    Text(s.preferDealerNearYou,
+                        style: TextStyle(color: c.muted, fontSize: 12)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(s.chooseDealer,
+                  style: TextStyle(
+                      color: c.green, fontWeight: FontWeight.w800, fontSize: 13)),
+              Icon(Icons.chevron_right, color: c.green, size: 18),
             ],
           ),
         ),

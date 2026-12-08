@@ -5,23 +5,31 @@ import '../l10n/app_strings.dart';
 import '../models/cart_item.dart';
 import '../models/seed_order.dart';
 import '../services/order_service.dart';
+import '../state/cart_controller.dart';
 import '../state/cart_scope.dart';
 import '../theme/app_palette.dart';
 import '../widgets/dealer_banner.dart';
 import '../widgets/removed_notice.dart';
+import 'find_dealer_screen.dart';
 import 'order_sent_screen.dart';
 
-/// The last step of ordering: the farmer's contact details, a summary of the
+/// The last step of ordering: who the order goes to (Cassia Seed directly, or
+/// a dealer near the farmer), the farmer's contact details, a summary of the
 /// cart, and "Send order on WhatsApp".
 ///
-/// Sending saves the order to Firestore (for the admin panel) and opens
-/// WhatsApp with the order written out, ready for the farmer to send. The
-/// contact details are remembered on the phone for the next order.
+/// Sending saves the order to Firestore (for the admin panel, and for the
+/// dealer when one was chosen) and opens WhatsApp with the order written out,
+/// ready for the farmer to send. The contact details are remembered on the
+/// phone for the next order.
 class CheckoutScreen extends StatefulWidget {
-  const CheckoutScreen({super.key, this.orderService});
+  const CheckoutScreen({super.key, this.orderService, this.dealerPicker});
 
   /// Replaceable in tests; defaults to the real Firestore + WhatsApp service.
   final OrderService? orderService;
+
+  /// Replaceable in tests; defaults to opening Find a Dealer, which needs
+  /// Firebase.
+  final DealerPicker? dealerPicker;
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -45,6 +53,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   AppPalette get _c => context.colors;
   AppStrings get _s => context.s;
+
+  Future<void> _pickDealer() async {
+    if (_sending) return;
+    await (widget.dealerPicker ?? pickDealerForOrder)(context);
+  }
 
   @override
   void initState() {
@@ -169,6 +182,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       child: ListView(
         padding: const EdgeInsets.all(18),
         children: [
+          _recipient(cart),
+          const SizedBox(height: 14),
           if (dealer != null) ...[
             DealerBanner(
                 dealer: dealer, onRemove: () => cart.chooseDealer(null)),
@@ -258,6 +273,38 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
+  /// "Send order to": Cassia Seed directly, or a dealer near the farmer. The
+  /// choice lives on the cart (as the dealer, or none), so the banner, the
+  /// saved order and the WhatsApp message all follow it.
+  Widget _recipient(CartController cart) {
+    final viaDealer = cart.dealer != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(_s.sendOrderTo,
+            style: TextStyle(fontWeight: FontWeight.w800, color: _c.ink)),
+        const SizedBox(height: 8),
+        _RecipientOption(
+          emoji: '🌱',
+          title: _s.recipientCassiaTitle,
+          body: _s.recipientCassiaBody,
+          selected: !viaDealer,
+          onTap: viaDealer ? () => cart.chooseDealer(null) : null,
+        ),
+        const SizedBox(height: 8),
+        _RecipientOption(
+          emoji: '🏪',
+          title: _s.recipientDealerTitle,
+          body: _s.recipientDealerBody,
+          selected: viaDealer,
+          // Tapping again with a dealer chosen lets the farmer change dealer.
+          action: viaDealer ? _s.change : null,
+          onTap: _pickDealer,
+        ),
+      ],
+    );
+  }
+
   Widget _field({
     required TextEditingController controller,
     required String label,
@@ -327,6 +374,90 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// One of the two "Send order to" choices, drawn like a radio card.
+class _RecipientOption extends StatelessWidget {
+  const _RecipientOption({
+    required this.emoji,
+    required this.title,
+    required this.body,
+    required this.selected,
+    required this.onTap,
+    this.action,
+  });
+
+  final String emoji;
+  final String title;
+  final String body;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  /// A short trailing label (such as "Change") shown when selected.
+  final String? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      button: true,
+      label: title,
+      child: Material(
+        color: selected ? c.green.withValues(alpha: 0.08) : c.card,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 14, 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                  color: selected ? c.green : c.line,
+                  width: selected ? 1.5 : 1),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: selected ? c.green : c.muted,
+                ),
+                const SizedBox(width: 10),
+                Text(emoji, style: const TextStyle(fontSize: 20)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: TextStyle(
+                              color: c.ink,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15)),
+                      const SizedBox(height: 2),
+                      Text(body,
+                          style: TextStyle(
+                              color: c.muted, fontSize: 12, height: 1.35)),
+                    ],
+                  ),
+                ),
+                if (action != null) ...[
+                  const SizedBox(width: 8),
+                  Text(action!,
+                      style: TextStyle(
+                          color: c.green, fontWeight: FontWeight.w800)),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -8,6 +8,13 @@
       "port": 5001
     },
     {
+      "name": "admin-panel-2",
+      "runtimeExecutable": "flutter",
+      "runtimeArgs": ["run", "-d", "web-server", "--web-hostname", "localhost", "--web-port", "5005", "-t", "lib/admin/main_admin.dart"],
+      "port": 5005,
+      "autoPort": false
+    },
+    {
       "name": "farmer-app",
       "runtimeExecutable": "flutter",
       "runtimeArgs": ["run", "-d", "web-server", "--web-hostname", "localhost", "--web-port", "5002", "-t", "lib/main.dart"],

@@ -6,12 +6,19 @@ import '../theme/app_palette.dart';
 
 /// "Ordering from `<dealer>`": shown in the cart and at checkout when the farmer
 /// picked a dealer in Find a Dealer, so it is never a surprise where the order
-/// goes. [onRemove] switches the order back to Cassia Seed.
+/// goes. [onRemove] switches the order back to Cassia Seed; [onChange], when
+/// given, offers to pick a different dealer.
 class DealerBanner extends StatelessWidget {
-  const DealerBanner({super.key, required this.dealer, this.onRemove});
+  const DealerBanner({
+    super.key,
+    required this.dealer,
+    this.onRemove,
+    this.onChange,
+  });
 
   final OrderDealer dealer;
   final VoidCallback? onRemove;
+  final VoidCallback? onChange;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +53,16 @@ class DealerBanner extends StatelessWidget {
               ],
             ),
           ),
+          if (onChange != null)
+            TextButton(
+              onPressed: onChange,
+              style: TextButton.styleFrom(
+                  foregroundColor: c.green,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: Size.zero),
+              child: Text(s.change,
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
           if (onRemove != null)
             IconButton(
               tooltip: s.sendToCassiaInstead,

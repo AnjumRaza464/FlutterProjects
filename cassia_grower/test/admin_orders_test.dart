@@ -25,14 +25,19 @@ AdminOrder _order(
       ref: ref,
       dealer: dealer,
       customer: CustomerDetails(
-          name: name, phone: phone, city: 'Hyderabad', note: 'Before Friday'),
+        name: name,
+        phone: phone,
+        city: 'Hyderabad',
+        note: 'Before Friday',
+      ),
       items: const [
         CartItem(
-            productId: 'tomato',
-            name: 'Redo F1',
-            crop: 'Tomato',
-            packSize: '10 g',
-            quantity: 2),
+          productId: 'tomato',
+          name: 'Redo F1',
+          crop: 'Tomato',
+          packSize: '10 g',
+          quantity: 2,
+        ),
       ],
     ),
   );
@@ -72,13 +77,18 @@ void main() {
       final written = const SeedOrder(
         ref: 'CS-261121-7K2M',
         customer: CustomerDetails(
-            name: 'Ali Khan', phone: '0300 1234567', city: 'Hyderabad'),
+          name: 'Ali Khan',
+          phone: '0300 1234567',
+          city: 'Hyderabad',
+        ),
         items: [CartItem(productId: 'tomato', name: 'Redo F1', quantity: 3)],
-      ).toMap()
-        ..['status'] = 'confirmed';
+      ).toMap()..['status'] = 'confirmed';
 
-      final order = AdminOrder.fromMap('doc1', written,
-          createdAt: DateTime(2026, 11, 21));
+      final order = AdminOrder.fromMap(
+        'doc1',
+        written,
+        createdAt: DateTime(2026, 11, 21),
+      );
 
       expect(order.id, 'doc1');
       expect(order.status, OrderStatus.confirmed);
@@ -88,8 +98,7 @@ void main() {
       expect(order.order.totalQuantity, 3);
     });
 
-    test('a malformed document becomes an empty order instead of crashing',
-        () {
+    test('a malformed document becomes an empty order instead of crashing', () {
       final order = AdminOrder.fromMap('junk', {
         'ref': 42,
         'status': 'whatever',
@@ -121,7 +130,10 @@ void main() {
         customer: CustomerDetails(name: 'Ali', phone: '0300', city: 'Hyd'),
         items: [CartItem(productId: 'okra', name: 'Green Okra')],
         dealer: OrderDealer(
-            uid: 'dealer-1', name: 'Hyd Seeds', place: 'Tando Jam · Hyd'),
+          uid: 'dealer-1',
+          name: 'Hyd Seeds',
+          place: 'Tando Jam · Hyd',
+        ),
       ).toMap();
 
       final order = AdminOrder.fromMap('doc', written);
@@ -137,6 +149,29 @@ void main() {
       });
 
       expect(order.viaDealer, isFalse);
+    });
+  });
+
+  group('OrderStatus.canMoveTo', () {
+    test('a delivered order is final and cannot move anywhere', () {
+      expect(OrderStatus.delivered.isFinal, isTrue);
+      for (final next in OrderStatus.values) {
+        expect(OrderStatus.delivered.canMoveTo(next), isFalse);
+      }
+      expect(OrderStatus.delivered.nextOptions, isEmpty);
+    });
+
+    test('every other status may move to any other status', () {
+      for (final s in [
+        OrderStatus.placed,
+        OrderStatus.confirmed,
+        OrderStatus.cancelled,
+      ]) {
+        expect(s.isFinal, isFalse);
+        expect(s.nextOptions, isNot(contains(s)));
+        expect(s.nextOptions, hasLength(OrderStatus.values.length - 1));
+        expect(s.canMoveTo(OrderStatus.delivered), isTrue);
+      }
     });
   });
 
@@ -188,8 +223,12 @@ void main() {
         tester,
         _FakeOrders([
           _order('a', ref: 'CS-NEW', name: 'Ali'),
-          _order('b',
-              ref: 'CS-DONE', name: 'Sara', status: OrderStatus.delivered),
+          _order(
+            'b',
+            ref: 'CS-DONE',
+            name: 'Sara',
+            status: OrderStatus.delivered,
+          ),
         ]),
       );
 
@@ -208,21 +247,34 @@ void main() {
       expect(find.text('No cancelled orders.'), findsOneWidget);
     });
 
-    testWidgets('shows which dealer an order went to, and filters on it',
-        (tester) async {
+    testWidgets('shows which dealer an order went to, and filters on it', (
+      tester,
+    ) async {
       await _show(
         tester,
         _FakeOrders([
           _order('a', ref: 'CS-DIRECT', name: 'Ali'),
-          _order('b',
-              ref: 'CS-DEALER',
-              name: 'Sara',
-              dealer: const OrderDealer(
-                  uid: 'd1', name: 'Hyd Seeds', place: 'Tando Jam')),
+          _order(
+            'b',
+            ref: 'CS-DEALER',
+            name: 'Sara',
+            dealer: const OrderDealer(
+              uid: 'd1',
+              name: 'Hyd Seeds',
+              place: 'Tando Jam',
+            ),
+          ),
         ]),
       );
 
-      expect(find.text('🏪 Via dealer: Hyd Seeds (Tando Jam)'), findsOneWidget);
+      // Each card says who ordered and who the order went to.
+      expect(find.text('CUSTOMER'), findsNWidgets(2));
+      expect(find.text('Sara • Hyderabad'), findsOneWidget);
+      expect(find.text('DEALER'), findsOneWidget);
+      expect(find.text('🏪 Hyd Seeds'), findsOneWidget);
+      expect(find.text('Tando Jam'), findsOneWidget);
+      expect(find.text('PLACED WITH'), findsOneWidget);
+      expect(find.text('Cassia Seed (direct)'), findsOneWidget);
       expect(find.text('Direct (1)'), findsOneWidget);
 
       await tester.tap(find.text('Via dealer (1)'));
@@ -245,6 +297,53 @@ void main() {
       expect(find.text('No delivered direct orders.'), findsOneWidget);
     });
 
+    testWidgets('filters by dealer', (tester) async {
+      await _show(
+        tester,
+        _FakeOrders([
+          _order('a', ref: 'CS-DIRECT', name: 'Ali'),
+          _order(
+            'b',
+            ref: 'CS-HYD',
+            name: 'Sara',
+            dealer: const OrderDealer(uid: 'd1', name: 'Hyd Seeds'),
+          ),
+          _order(
+            'c',
+            ref: 'CS-SUK',
+            name: 'Omar',
+            status: OrderStatus.delivered,
+            dealer: const OrderDealer(uid: 'd2', name: 'Sukkur Agro'),
+          ),
+        ]),
+      );
+
+      expect(find.text('All dealers'), findsOneWidget);
+
+      await tester.tap(find.text('All dealers'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sukkur Agro (1)').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('CS-SUK'), findsOneWidget);
+      expect(find.text('CS-HYD'), findsNothing);
+      expect(find.text('CS-DIRECT'), findsNothing);
+
+      // Picking a dealer narrows to dealer orders, and a status on top of it
+      // still works.
+      await tester.tap(find.text('New (2)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No new orders for Sukkur Agro.'), findsOneWidget);
+
+      // Switching to direct orders drops the dealer again.
+      await tester.tap(find.text('Direct (1)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('CS-DIRECT'), findsOneWidget);
+      expect(find.text('All dealers'), findsOneWidget);
+    });
+
     testWidgets('the status pill changes an order\'s status', (tester) async {
       final service = _FakeOrders([_order('a', ref: 'CS-1', name: 'Ali')]);
       await _show(tester, service);
@@ -259,6 +358,28 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(service.statusChanges, {'a': OrderStatus.confirmed});
+    });
+
+    testWidgets('a delivered order has no status menu at all', (tester) async {
+      final service = _FakeOrders([
+        _order('a', ref: 'CS-1', name: 'Ali', status: OrderStatus.delivered),
+      ]);
+      await _show(tester, service);
+
+      // The pill is locked: no "Change status" menu, a lock icon, and a
+      // tooltip explaining why.
+      expect(find.byTooltip('Change status'), findsNothing);
+      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(
+        find.byTooltip("Delivered orders can't be changed"),
+        findsOneWidget,
+      );
+
+      // Tapping the pill opens nothing and changes nothing.
+      await tester.tap(find.text('Delivered'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Mark as'), findsNothing);
+      expect(service.statusChanges, isEmpty);
     });
 
     testWidgets('deleting asks first', (tester) async {
@@ -280,8 +401,7 @@ void main() {
       expect(service.deleted, ['a']);
     });
 
-    testWidgets('a read failure points at the Firestore rules',
-        (tester) async {
+    testWidgets('a read failure points at the Firestore rules', (tester) async {
       final service = _FailingOrders();
       await _show(tester, service);
 
@@ -297,11 +417,13 @@ void main() {
         _order('b', ref: 'CS-2', name: 'Sara'),
         _order('c', ref: 'CS-3', name: 'Omar', status: OrderStatus.confirmed),
       ]);
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          appBar: AppBar(actions: [OrdersButton(service: service)]),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            appBar: AppBar(actions: [OrdersButton(service: service)]),
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('2'), findsOneWidget);

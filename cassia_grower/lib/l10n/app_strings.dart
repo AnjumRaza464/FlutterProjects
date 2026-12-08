@@ -3204,7 +3204,31 @@ class AppStrings {
           'continue to send it.',
       'آپ کا آرڈر ${data(name)} کو جائے گا۔ دکان سے بیج شامل کریں، پھر '
           'بھیجنے کے لیے آگے بڑھیں۔');
+  String dealerPickedToast(String name) =>
+      _t('Your order will go to ${data(name)}.',
+          'آپ کا آرڈر ${data(name)} کو جائے گا۔');
   String get orderingFrom => _t('Ordering from', 'آرڈر اس ڈیلر سے');
+  // The "choose a dealer" card in the cart, shown while no dealer is chosen.
+  String get sendingToCassiaDirectly =>
+      _t('Sending to Cassia Seed directly', 'براہ راست کیسیا سیڈ کو بھیجا جا رہا ہے');
+  String get preferDealerNearYou => _t('Prefer to buy from a shop near you?',
+      'اپنے قریب کی دکان سے خریدنا چاہتے ہیں؟');
+  String get chooseDealer => _t('Choose a dealer', 'ڈیلر چنیں');
+  String priceConfirmedByDealer(String name) => _t(
+      '${data(name)} confirms the price on WhatsApp.',
+      'قیمت ${data(name)} واٹس ایپ پر بتائے گا۔');
+  // The "Send order to" choice at checkout.
+  String get sendOrderTo => _t('Send order to', 'آرڈر کسے بھیجیں');
+  String get recipientCassiaTitle =>
+      _t('Cassia Seed directly', 'براہ راست کیسیا سیڈ کو');
+  String get recipientCassiaBody => _t(
+      'The Cassia Seed team confirms the price and arranges delivery.',
+      'کیسیا سیڈ کی ٹیم قیمت کی تصدیق کرے گی اور ترسیل کا بندوبست کرے گی۔');
+  String get recipientDealerTitle =>
+      _t('A dealer near me', 'میرے قریب کا ڈیلر');
+  String get recipientDealerBody => _t(
+      'Choose a Cassia Seed dealer in your area and buy from their shop.',
+      'اپنے علاقے کا کیسیا سیڈ ڈیلر چنیں اور اس کی دکان سے خریدیں۔');
   String get cassiaSeedDealer => _t('Cassia Seed dealer', 'کیسیا سیڈ ڈیلر');
   String get sendToCassiaInstead =>
       _t('Send to Cassia Seed instead', 'بجائے کیسیا سیڈ کو بھیجیں');
@@ -3237,10 +3261,19 @@ class AppStrings {
       'کسان ایپ میں آپ کی دکان کو جو آرڈر دیں گے وہ یہاں نظر آئیں گے۔');
   String get changeStatus => _t('Change status', 'حالت تبدیل کریں');
   String markAs(String status) => _t('Mark as $status', '$status نشان زد کریں');
+  String get deliveredOrderLocked => _t(
+      "Delivered orders can't be changed",
+      'پہنچائے گئے آرڈر کی حالت تبدیل نہیں ہو سکتی');
   String get orderUpdated => _t('Order updated.', 'آرڈر اپ ڈیٹ ہو گیا۔');
   String get couldNotUpdateOrder => _t(
       'Could not update the order. Please try again.',
       'آرڈر اپ ڈیٹ نہیں ہو سکا۔ براہِ کرم دوبارہ کوشش کریں۔');
+  // The dealer's status filter: the "every status" chip, and the note shown
+  // when the chosen status has no orders in it.
+  String get allOrdersFilter => _t('All', 'تمام',
+      sd: 'سڀ', pa: 'سارے', ps: 'ټول', bal: 'پُریں');
+  String noOrdersWithStatus(String status) => _t(
+      'No ${status.toLowerCase()} orders.', '$status آرڈر نہیں ہیں۔');
 
   /// How much space the name uses in a short greeting, e.g. "Hi, Ali".
   String hiName(String name) =>
