@@ -189,8 +189,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          // Where the order went: straight to Cassia Seed, or to a dealer the
-          // farmer picked in Find a Dealer (the dealer sees those too).
+          // Where the order went: to a dealer (every new order; the dealer
+          // sees those too), or straight to Cassia Seed (older orders only).
           Wrap(
             spacing: 8,
             runSpacing: 8,

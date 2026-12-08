@@ -330,7 +330,11 @@ class _FarmerFinderState extends State<_FarmerFinder> {
             if (near.isNotEmpty) ...[
               // Dealers in the farmer's own area — suggested first.
               SectionTitle(s.dealersNearYou),
-              _hint(context, s.dealersNearYouHint),
+              _hint(
+                  context,
+                  widget.pickForOrder
+                      ? s.pickDealerForOrderHint
+                      : s.dealersNearYouHint),
               const SizedBox(height: 12),
               for (final d in near) ...[
                 _DealerCard(
@@ -341,7 +345,7 @@ class _FarmerFinderState extends State<_FarmerFinder> {
                 ),
                 const SizedBox(height: 12),
               ],
-            ] else
+            ] else ...[
               // No local dealer: explain, and fall back to all dealers below.
               _InfoCard(
                 emoji: '📍',
@@ -350,6 +354,11 @@ class _FarmerFinderState extends State<_FarmerFinder> {
                 action: s.askOurTeam,
                 onAction: () => Launchers.whatsAppEnquiry(),
               ),
+              if (widget.pickForOrder) ...[
+                const SizedBox(height: 12),
+                _hint(context, s.pickDealerForOrderHint),
+              ],
+            ],
             if (rest.isNotEmpty) ...[
               SectionTitle(near.isEmpty ? s.allDealers : s.otherDealers),
               const SizedBox(height: 2),

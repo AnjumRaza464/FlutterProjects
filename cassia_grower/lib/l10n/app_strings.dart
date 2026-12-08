@@ -1805,13 +1805,9 @@ class AppStrings {
       pa: '$varieties ${varieties == 1 ? 'قسم' : 'قسماں'} • $packs پیک',
       ps: '$varieties ${varieties == 1 ? 'ډول' : 'ډولونه'} • $packs پاکټ',
       bal: '$varieties ${varieties == 1 ? 'قسم' : 'قسمان'} • $packs پیک');
-  String get priceConfirmedOnWhatsApp => _t(
-      'Cassia Seed confirms the price on WhatsApp.',
-      'قیمت کیسیا سیڈ واٹس ایپ پر بتائے گا۔',
-      sd: 'قيمت ڪيسيا سيڊ واٽس ايپ تي ٻڌائيندو.',
-      pa: 'قیمت کیسیا سیڈ واٹس ایپ تے دسے گا۔',
-      ps: 'بیه به کیسیا سیډ په واټساپ ووایي.',
-      bal: 'قیمت ءَ کیسیا سیڈ واٹس ایپ ءَ گوشیت۔');
+  String get priceConfirmedByYourDealer => _t(
+      'Your dealer confirms the price on WhatsApp.',
+      'قیمت آپ کا ڈیلر واٹس ایپ پر بتائے گا۔');
   String get continueLabel => _t('Continue', 'آگے بڑھیں',
       sd: 'اڳتي وڌو', pa: 'اگے ودھو', ps: 'مخکې لاړ شئ', bal: 'پیسر رو اِت');
 
@@ -1853,24 +1849,13 @@ class AppStrings {
       bal: 'مہربانی کن اِت وتی شہر یا هلک ءَ نبیس اِت');
   String get yourOrder => _t('Your order', 'آپ کا آرڈر',
       sd: 'اوهان جو آرڊر', pa: 'تہاڈا آرڈر', ps: 'ستاسو آرډر', bal: 'تئی آرڈر');
-  String get checkoutInfo => _t(
-      'Your order and these details go to Cassia Seed. WhatsApp will open '
-          'with your order — press send there, and Cassia Seed will reply '
-          'with the price.',
-      'آپ کا آرڈر اور یہ تفصیلات کیسیا سیڈ کو جائیں گی۔ واٹس ایپ آپ کے آرڈر '
-          'کے ساتھ کھلے گا — وہاں سینڈ دبائیں، کیسیا سیڈ قیمت کے ساتھ جواب '
-          'دے گا۔',
-      sd: 'اوهان جو آرڊر ۽ هي تفصيلون ڪيسيا سيڊ ڏانهن وينديون. واٽس ايپ '
-          'اوهان جي آرڊر سان کلندو — اتي سينڊ دٻايو، ڪيسيا سيڊ قيمت سان جواب '
-          'ڏيندو.',
-      pa: 'تہاڈا آرڈر تے ایہہ تفصیلاں کیسیا سیڈ نوں جان گیاں۔ واٹس ایپ تہاڈے '
-          'آرڈر نال کھلے گا — اوتھے سینڈ دباؤ، کیسیا سیڈ قیمت نال جواب دے گا۔',
-      ps: 'ستاسو آرډر او دا جزئیات کیسیا سیډ ته ځي. واټساپ به ستاسو د آرډر '
-          'سره پرانیزي — هلته سیند کېکاږئ، کیسیا سیډ به د بیې سره ځواب '
-          'درکړي.',
-      bal: 'تئی آرڈر ءُ ای تفصیلات کیسیا سیڈ ءَ رئوَنت۔ واٹس ایپ تئی آرڈر ئے '
-          'گۆن پچ بیت — اۆدان ءَ سینڈ دبّ اِت، کیسیا سیڈ قیمت ئے گۆن جواب '
-          'دنت۔');
+  String get checkoutInfoNoDealer => _t(
+      'Every order goes to a Cassia Seed dealer. Choose yours above, and '
+          'WhatsApp will open with your order — press send there, and the '
+          'dealer will reply with the price.',
+      'ہر آرڈر کیسیا سیڈ کے ڈیلر کو جاتا ہے۔ اوپر اپنا ڈیلر چنیں، واٹس ایپ آپ '
+          'کے آرڈر کے ساتھ کھلے گا — وہاں سینڈ دبائیں، ڈیلر قیمت کے ساتھ '
+          'جواب دے گا۔');
   String get sending => _t('Sending…', 'بھیجا جا رہا ہے…',
       sd: 'موڪليو پيو وڃي…',
       pa: 'بھیجیا جا ریا اے…',
@@ -3208,30 +3193,39 @@ class AppStrings {
       _t('Your order will go to ${data(name)}.',
           'آپ کا آرڈر ${data(name)} کو جائے گا۔');
   String get orderingFrom => _t('Ordering from', 'آرڈر اس ڈیلر سے');
-  // The "choose a dealer" card in the cart, shown while no dealer is chosen.
-  String get sendingToCassiaDirectly =>
-      _t('Sending to Cassia Seed directly', 'براہ راست کیسیا سیڈ کو بھیجا جا رہا ہے');
-  String get preferDealerNearYou => _t('Prefer to buy from a shop near you?',
-      'اپنے قریب کی دکان سے خریدنا چاہتے ہیں؟');
+  // The "choose a dealer" card in the cart and at checkout, shown while no
+  // dealer is chosen. Every order goes to a dealer, so this is a required
+  // step, not an option.
+  String get chooseDealerTitle =>
+      _t('Choose the dealer for your order', 'اپنے آرڈر کے لیے ڈیلر چنیں');
+  String get chooseDealerBody => _t(
+      'Your order goes to a Cassia Seed dealer near you, who confirms the '
+          'price.',
+      'آپ کا آرڈر آپ کے قریب کے کیسیا سیڈ ڈیلر کو جاتا ہے، جو قیمت کی تصدیق '
+          'کرتا ہے۔');
   String get chooseDealer => _t('Choose a dealer', 'ڈیلر چنیں');
+  String get chooseDealerFirst =>
+      _t('Choose a dealer to send your order to.',
+          'آرڈر بھیجنے کے لیے پہلے ڈیلر چنیں۔');
   String priceConfirmedByDealer(String name) => _t(
       '${data(name)} confirms the price on WhatsApp.',
       'قیمت ${data(name)} واٹس ایپ پر بتائے گا۔');
-  // The "Send order to" choice at checkout.
+  // The dealer section at checkout.
   String get sendOrderTo => _t('Send order to', 'آرڈر کسے بھیجیں');
-  String get recipientCassiaTitle =>
-      _t('Cassia Seed directly', 'براہ راست کیسیا سیڈ کو');
-  String get recipientCassiaBody => _t(
-      'The Cassia Seed team confirms the price and arranges delivery.',
-      'کیسیا سیڈ کی ٹیم قیمت کی تصدیق کرے گی اور ترسیل کا بندوبست کرے گی۔');
-  String get recipientDealerTitle =>
-      _t('A dealer near me', 'میرے قریب کا ڈیلر');
-  String get recipientDealerBody => _t(
-      'Choose a Cassia Seed dealer in your area and buy from their shop.',
-      'اپنے علاقے کا کیسیا سیڈ ڈیلر چنیں اور اس کی دکان سے خریدیں۔');
+  // Under the banner when checkout picked the only dealer in the farmer's
+  // district for them.
+  String get suggestedDealerNote => _t(
+      'The only dealer in your area, chosen for you. Tap Change to pick '
+          'another.',
+      'آپ کے علاقے کا واحد ڈیلر، آپ کے لیے چن لیا گیا۔ کوئی اور چننے کے لیے '
+          '"تبدیل کریں" دبائیں۔');
+  // Find a Dealer when opened from the cart or checkout to pick the dealer.
+  String get pickDealerForOrderHint => _t(
+      'Tap "Order from this dealer" to send your order there. Dealers in '
+          'your area are listed first; every other dealer is below.',
+      'آرڈر بھیجنے کے لیے "اس ڈیلر سے آرڈر کریں" دبائیں۔ آپ کے علاقے کے ڈیلر '
+          'پہلے ہیں؛ باقی تمام ڈیلر نیچے ہیں۔');
   String get cassiaSeedDealer => _t('Cassia Seed dealer', 'کیسیا سیڈ ڈیلر');
-  String get sendToCassiaInstead =>
-      _t('Send to Cassia Seed instead', 'بجائے کیسیا سیڈ کو بھیجیں');
   String checkoutInfoDealer(String name) => _t(
       'Your order and these details go to ${data(name)}, a Cassia Seed '
           'dealer. WhatsApp will open with your order — press send there, '

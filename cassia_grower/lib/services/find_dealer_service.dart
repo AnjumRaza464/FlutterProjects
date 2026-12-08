@@ -10,6 +10,13 @@ import '../models/dealer_listing.dart';
 /// the screen useful even when there is no dealer in their own district.
 typedef DealerResults = ({List<DealerListing> near, List<DealerListing> rest});
 
+extension DealerResultsX on DealerResults {
+  /// The one dealer in the farmer's own district, when there is exactly one.
+  /// Checkout picks that dealer for the order automatically; with two or
+  /// more nearby (or none), the farmer chooses from the full list instead.
+  DealerListing? get onlyNearby => near.length == 1 ? near.single : null;
+}
+
 /// Finds dealers for a farmer, reading the public `dealer_directory`
 /// collection (approved dealers only — see [DealerAdminService]).
 ///

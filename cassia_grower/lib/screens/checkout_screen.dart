@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../config/app_config.dart';
@@ -5,6 +7,7 @@ import '../l10n/app_strings.dart';
 import '../models/cart_item.dart';
 import '../models/seed_order.dart';
 import '../services/order_service.dart';
+import '../services/suggested_dealer.dart';
 import '../state/cart_controller.dart';
 import '../state/cart_scope.dart';
 import '../theme/app_palette.dart';
@@ -13,16 +16,25 @@ import '../widgets/removed_notice.dart';
 import 'find_dealer_screen.dart';
 import 'order_sent_screen.dart';
 
-/// The last step of ordering: who the order goes to (Cassia Seed directly, or
-/// a dealer near the farmer), the farmer's contact details, a summary of the
-/// cart, and "Send order on WhatsApp".
+/// The last step of ordering: the dealer the order goes to, the farmer's
+/// contact details, a summary of the cart, and "Send order on WhatsApp".
 ///
-/// Sending saves the order to Firestore (for the admin panel, and for the
-/// dealer when one was chosen) and opens WhatsApp with the order written out,
-/// ready for the farmer to send. The contact details are remembered on the
-/// phone for the next order.
+/// Every order goes to a Cassia Seed dealer, never to Cassia Seed directly.
+/// If the farmer hasn't picked one, checkout picks the only dealer in their
+/// district for them (see [suggestDealerForOrder]); otherwise they choose in
+/// Find a Dealer, and nothing is sent until they have.
+///
+/// Sending saves the order to Firestore (for the admin panel and the dealer's
+/// own order list) and opens WhatsApp with the order written out, ready for
+/// the farmer to send to the dealer. The contact details are remembered on
+/// the phone for the next order.
 class CheckoutScreen extends StatefulWidget {
-  const CheckoutScreen({super.key, this.orderService, this.dealerPicker});
+  const CheckoutScreen({
+    super.key,
+    this.orderService,
+    this.dealerPicker,
+    this.dealerSuggester,
+  });
 
   /// Replaceable in tests; defaults to the real Firestore + WhatsApp service.
   final OrderService? orderService;
@@ -30,6 +42,10 @@ class CheckoutScreen extends StatefulWidget {
   /// Replaceable in tests; defaults to opening Find a Dealer, which needs
   /// Firebase.
   final DealerPicker? dealerPicker;
+
+  /// Replaceable in tests; defaults to the Firebase-backed lookup of the one
+  /// dealer in the farmer's district.
+  final DealerSuggester? dealerSuggester;
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -51,21 +67,53 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _failed = false;
   List<CartItem>? _sentItems;
 
+  /// True while checkout's own pick of the dealer stands (the only one in the
+  /// farmer's district), so the farmer is told it was chosen for them.
+  bool _dealerSuggested = false;
+
+  /// True after the farmer tried to send with no dealer chosen.
+  bool _dealerMissing = false;
+
   AppPalette get _c => context.colors;
   AppStrings get _s => context.s;
 
   Future<void> _pickDealer() async {
     if (_sending) return;
+    final cart = CartScope.read(context);
+    final before = cart.dealer?.uid;
     await (widget.dealerPicker ?? pickDealerForOrder)(context);
+    if (!mounted) return;
+    final after = cart.dealer?.uid;
+    if (after == null || after == before) return;
+    // The farmer chose this one themselves, so it is no longer our pick.
+    setState(() {
+      _dealerSuggested = false;
+      _dealerMissing = false;
+    });
   }
 
   @override
   void initState() {
     super.initState();
-    final last = CartScope.read(context).customer;
+    final cart = CartScope.read(context);
+    final last = cart.customer;
     _name.text = last.name;
     _phone.text = last.phone;
     _city.text = last.city;
+    if (cart.dealer == null) unawaited(_suggestDealer(cart));
+  }
+
+  /// Picks the dealer for the farmer when their district has exactly one.
+  Future<void> _suggestDealer(CartController cart) async {
+    final dealer = await (widget.dealerSuggester ?? suggestDealerForOrder)();
+    if (!mounted || dealer == null) return;
+    // The farmer may have chosen one themselves while the lookup ran.
+    if (cart.dealer != null) return;
+    cart.chooseDealer(dealer);
+    setState(() {
+      _dealerSuggested = true;
+      _dealerMissing = false;
+    });
   }
 
   @override
@@ -80,6 +128,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _send() async {
     final cart = CartScope.read(context);
     if (_sending || cart.isEmpty) return;
+    final dealer = cart.dealer;
+    if (dealer == null) {
+      // No order without a dealer: point at the card and open the picker.
+      setState(() => _dealerMissing = true);
+      await _pickDealer();
+      return;
+    }
     if (!_form.currentState!.validate()) return;
 
     final customer = CustomerDetails(
@@ -98,7 +153,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ref: _ref,
       customer: customer,
       items: cart.items,
-      dealer: cart.dealer,
+      dealer: dealer,
     );
 
     setState(() {
@@ -109,8 +164,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final opened = await _service.openWhatsApp(order);
     if (!mounted) return;
 
-    // The order counts as sent if it reached Cassia Seed either way: WhatsApp
-    // is open with it, or it is confirmed saved for the team to pick up.
+    // The order counts as sent if it reached the dealer either way: WhatsApp
+    // is open with it, or it is confirmed saved for the dealer (and the
+    // Cassia Seed team) to pick up.
     if (!opened && saved != SaveOutcome.saved) {
       setState(() {
         _sending = false;
@@ -182,13 +238,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       child: ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          _recipient(cart),
+          _dealerSection(dealer),
           const SizedBox(height: 14),
-          if (dealer != null) ...[
-            DealerBanner(
-                dealer: dealer, onRemove: () => cart.chooseDealer(null)),
-            const SizedBox(height: 14),
-          ],
           _field(
             controller: _name,
             label: _s.yourName,
@@ -232,7 +283,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               Expanded(
                 child: Text(
                   dealer == null
-                      ? _s.checkoutInfo
+                      ? _s.checkoutInfoNoDealer
                       : _s.checkoutInfoDealer(dealer.name),
                   style:
                       TextStyle(color: _c.muted, fontSize: 12, height: 1.4),
@@ -254,53 +305,61 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ],
           const SizedBox(height: 18),
-          FilledButton.icon(
-            onPressed: _sending ? null : _send,
-            icon: _sending
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white),
-                  )
-                : const Icon(Icons.chat),
-            label: Text(_sending ? _s.sending : _s.sendOrderOnWhatsApp),
-            style:
-                FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          ),
+          // With no dealer yet, the main button asks for one instead of
+          // pretending the order can be sent.
+          if (dealer == null)
+            FilledButton.icon(
+              onPressed: _send,
+              icon: const Icon(Icons.storefront_outlined),
+              label: Text(_s.chooseDealer),
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52)),
+            )
+          else
+            FilledButton.icon(
+              onPressed: _sending ? null : _send,
+              icon: _sending
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.chat),
+              label: Text(_sending ? _s.sending : _s.sendOrderOnWhatsApp),
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52)),
+            ),
         ],
       ),
     );
   }
 
-  /// "Send order to": Cassia Seed directly, or a dealer near the farmer. The
-  /// choice lives on the cart (as the dealer, or none), so the banner, the
-  /// saved order and the WhatsApp message all follow it.
-  Widget _recipient(CartController cart) {
-    final viaDealer = cart.dealer != null;
+  /// "Send order to": the dealer this order goes to. The choice lives on the
+  /// cart, so the banner, the saved order and the WhatsApp message all follow
+  /// it. Until there is one, a card asks the farmer to choose.
+  Widget _dealerSection(OrderDealer? dealer) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(_s.sendOrderTo,
             style: TextStyle(fontWeight: FontWeight.w800, color: _c.ink)),
         const SizedBox(height: 8),
-        _RecipientOption(
-          emoji: '🌱',
-          title: _s.recipientCassiaTitle,
-          body: _s.recipientCassiaBody,
-          selected: !viaDealer,
-          onTap: viaDealer ? () => cart.chooseDealer(null) : null,
-        ),
-        const SizedBox(height: 8),
-        _RecipientOption(
-          emoji: '🏪',
-          title: _s.recipientDealerTitle,
-          body: _s.recipientDealerBody,
-          selected: viaDealer,
-          // Tapping again with a dealer chosen lets the farmer change dealer.
-          action: viaDealer ? _s.change : null,
-          onTap: _pickDealer,
-        ),
+        if (dealer == null) ...[
+          ChooseDealerCard(onTap: _pickDealer, highlight: _dealerMissing),
+          if (_dealerMissing) ...[
+            const SizedBox(height: 6),
+            Text(_s.chooseDealerFirst,
+                style: TextStyle(color: _c.danger, fontSize: 12)),
+          ],
+        ] else ...[
+          DealerBanner(dealer: dealer, onChange: _pickDealer),
+          if (_dealerSuggested) ...[
+            const SizedBox(height: 6),
+            Text(_s.suggestedDealerNote,
+                style: TextStyle(color: _c.muted, fontSize: 12, height: 1.35)),
+          ],
+        ],
       ],
     );
   }
@@ -374,90 +433,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// One of the two "Send order to" choices, drawn like a radio card.
-class _RecipientOption extends StatelessWidget {
-  const _RecipientOption({
-    required this.emoji,
-    required this.title,
-    required this.body,
-    required this.selected,
-    required this.onTap,
-    this.action,
-  });
-
-  final String emoji;
-  final String title;
-  final String body;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  /// A short trailing label (such as "Change") shown when selected.
-  final String? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Semantics(
-      inMutuallyExclusiveGroup: true,
-      checked: selected,
-      button: true,
-      label: title,
-      child: Material(
-        color: selected ? c.green.withValues(alpha: 0.08) : c.card,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 14, 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                  color: selected ? c.green : c.line,
-                  width: selected ? 1.5 : 1),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  selected
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  color: selected ? c.green : c.muted,
-                ),
-                const SizedBox(width: 10),
-                Text(emoji, style: const TextStyle(fontSize: 20)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title,
-                          style: TextStyle(
-                              color: c.ink,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15)),
-                      const SizedBox(height: 2),
-                      Text(body,
-                          style: TextStyle(
-                              color: c.muted, fontSize: 12, height: 1.35)),
-                    ],
-                  ),
-                ),
-                if (action != null) ...[
-                  const SizedBox(width: 8),
-                  Text(action!,
-                      style: TextStyle(
-                          color: c.green, fontWeight: FontWeight.w800)),
-                ],
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

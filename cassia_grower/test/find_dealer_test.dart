@@ -105,6 +105,29 @@ void main() {
       expect(res.rest, isEmpty);
     });
 
+    test('onlyNearby is the one dealer in the district, else nothing',
+        () async {
+      // Checkout picks this dealer for the farmer without asking. With two
+      // nearby (or none) it stays null, and the farmer chooses from the list.
+      final db = FakeFirebaseFirestore();
+      await _seed(db, uid: '1', business: 'Hyd Seeds', district: 'Hyderabad');
+      await _seed(db, uid: '2', business: 'Badin Agro', district: 'Badin');
+      await _seed(db, uid: '3', business: 'Badin Seeds', district: 'Badin');
+      final finder = FindDealerService(firestore: db);
+
+      final one = await finder.search(district: 'Hyderabad');
+      expect(one.onlyNearby?.businessName, 'Hyd Seeds');
+      expect(one.onlyNearby?.toOrderDealer().uid, '1');
+
+      final two = await finder.search(district: 'Badin');
+      expect(two.near, hasLength(2));
+      expect(two.onlyNearby, isNull);
+
+      final none = await finder.search(district: 'Thatta');
+      expect(none.near, isEmpty);
+      expect(none.onlyNearby, isNull);
+    });
+
     test('a blank district puts everyone in the rest, no accidental matches',
         () async {
       final db = FakeFirebaseFirestore();

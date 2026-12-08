@@ -41,8 +41,9 @@ class CustomerDetails {
       };
 }
 
-/// The dealer a farmer chose in "Find a Dealer" to order from. An order with
-/// no dealer goes straight to Cassia Seed.
+/// The dealer a farmer's order is placed with: chosen in "Find a Dealer", or
+/// picked at checkout when the farmer's district has exactly one. Every new
+/// order has one; only orders placed before that rule have none.
 ///
 /// Only the `uid` is authoritative (it is what the Firestore rules and the
 /// dealer's own order list key on); the name, phone and place are copied in
@@ -79,11 +80,12 @@ class OrderDealer {
       };
 }
 
-/// An order request: the cart plus the farmer's details.
+/// An order request: the cart plus the farmer's details and their dealer.
 ///
-/// It is saved to the Firestore `orders` collection (for the admin panel, and
-/// for the dealer when one was chosen) and sent as a WhatsApp message — to the
-/// chosen dealer, or else to Cassia Seed — tied together by [ref].
+/// It is saved to the Firestore `orders` collection (for the admin panel and
+/// the dealer's own order list) and sent as a WhatsApp message to the dealer,
+/// tied together by [ref]. (Reading an older order without a dealer still
+/// works; the message then goes to Cassia Seed.)
 class SeedOrder {
   const SeedOrder({
     required this.ref,
@@ -111,7 +113,8 @@ class SeedOrder {
   final CustomerDetails customer;
   final List<CartItem> items;
 
-  /// The dealer this order is for, or null when it goes to Cassia Seed.
+  /// The dealer this order is for. Null only on orders saved before every
+  /// order needed a dealer; a new order always has one.
   final OrderDealer? dealer;
 
   int get totalQuantity => items.fold(0, (sum, item) => sum + item.quantity);

@@ -69,13 +69,17 @@ WhatsApp message is worth a call.
 
 ### Orders placed with a dealer
 
-In **Find a Dealer**, a farmer can tap **Order from this dealer**. Their cart
-then goes to that dealer instead of the company: the WhatsApp draft opens to
-the dealer's number, and the order is saved with the dealer's id
-(`dealerUid`) and name. Such an order:
+Every order a farmer places goes to a dealer, never to the company directly.
+If the farmer's district has exactly one approved dealer, checkout picks that
+dealer for them (they can still change it); otherwise they choose in **Find a
+Dealer**, which lists the dealers in their district first and every other
+dealer below. The WhatsApp draft opens to the dealer's number, and the order
+is saved with the dealer's id (`dealerUid`) and name; the rules refuse an
+order without one. Such an order:
 
-- still appears here, marked **🏪 Via dealer: <shop>** — use the
-  **Direct / Via dealer** chips to see one kind only;
+- appears here, marked **🏪 Via dealer: <shop>** — use the
+  **Direct / Via dealer** chips to see one kind only (**Direct** is only
+  for orders placed before this rule);
 - also appears on that dealer's own dashboard in the app under **Orders from
   farmers**, where the dealer can mark it Confirmed, Delivered or Cancelled
   (the same statuses as here; the rules let a dealer change nothing else, and

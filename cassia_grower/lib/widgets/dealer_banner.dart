@@ -4,20 +4,14 @@ import '../l10n/app_strings.dart';
 import '../models/seed_order.dart';
 import '../theme/app_palette.dart';
 
-/// "Ordering from `<dealer>`": shown in the cart and at checkout when the farmer
-/// picked a dealer in Find a Dealer, so it is never a surprise where the order
-/// goes. [onRemove] switches the order back to Cassia Seed; [onChange], when
-/// given, offers to pick a different dealer.
+/// "Ordering from `<dealer>`": shown in the cart and at checkout once the
+/// farmer has a dealer for the order, so it is never a surprise where the
+/// order goes. [onChange], when given, offers to pick a different dealer.
+/// There is no way to drop the dealer: every order goes to one.
 class DealerBanner extends StatelessWidget {
-  const DealerBanner({
-    super.key,
-    required this.dealer,
-    this.onRemove,
-    this.onChange,
-  });
+  const DealerBanner({super.key, required this.dealer, this.onChange});
 
   final OrderDealer dealer;
-  final VoidCallback? onRemove;
   final VoidCallback? onChange;
 
   @override
@@ -63,13 +57,77 @@ class DealerBanner extends StatelessWidget {
               child: Text(s.change,
                   style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
-          if (onRemove != null)
-            IconButton(
-              tooltip: s.sendToCassiaInstead,
-              icon: Icon(Icons.close, color: c.muted),
-              onPressed: onRemove,
-            ),
         ],
+      ),
+    );
+  }
+}
+
+/// Shown in place of the [DealerBanner] while no dealer is chosen: every
+/// order goes to a dealer, so the farmer has to pick one before sending.
+/// [highlight] draws it in the warning colour, after the farmer tried to
+/// send without one.
+class ChooseDealerCard extends StatelessWidget {
+  const ChooseDealerCard({
+    super.key,
+    required this.onTap,
+    this.highlight = false,
+  });
+
+  final VoidCallback onTap;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final s = context.s;
+    final edge = highlight ? c.danger : c.line;
+    return Semantics(
+      button: true,
+      label: s.chooseDealer,
+      child: Material(
+        color: c.card,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 10, 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: edge, width: highlight ? 1.5 : 1),
+            ),
+            child: Row(
+              children: [
+                const Text('🏪', style: TextStyle(fontSize: 20)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(s.chooseDealerTitle,
+                          style: TextStyle(
+                              color: c.ink,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13)),
+                      const SizedBox(height: 2),
+                      Text(s.chooseDealerBody,
+                          style: TextStyle(
+                              color: c.muted, fontSize: 12, height: 1.35)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(s.chooseDealer,
+                    style: TextStyle(
+                        color: c.green,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13)),
+                Icon(Icons.chevron_right, color: c.green, size: 18),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -17,10 +17,10 @@ enum SaveOutcome {
   failed,
 }
 
-/// Sends a finished order: a record in Firestore (for the admin panel, and for
-/// the chosen dealer's order list), and a WhatsApp message for the
-/// conversation about price — to the dealer the farmer picked, or else to
-/// Cassia Seed.
+/// Sends a finished order: a record in Firestore (for the admin panel and for
+/// the dealer's order list), and a WhatsApp message to the dealer for the
+/// conversation about price. (Only if an order somehow has no dealer does the
+/// message fall back to Cassia Seed.)
 class OrderService {
   OrderService({this._orders});
 

@@ -23,15 +23,16 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Orders: anyone may CREATE a new order with a sane shape (the farmer app
-    // can order without signing in). An order placed while signed in is
-    // stamped with `uid`, and that id must be the caller's own — so nobody can
-    // file an order under someone else's name.
+    // Orders: anyone may CREATE a new order with a sane shape. An order placed
+    // while signed in is stamped with `uid`, and that id must be the caller's
+    // own — so nobody can file an order under someone else's name.
     //
-    // An order placed with a dealer (chosen in "Find a Dealer") carries that
-    // dealer's `dealerUid`, which must be a listed, approved dealer — an entry
-    // in `dealer_directory` — so an order can never be routed to a pending or
-    // rejected dealer, or to a made-up id.
+    // Every order is placed with a dealer (chosen in "Find a Dealer", or
+    // picked automatically when the farmer's district has exactly one), so
+    // it must carry that dealer's `dealerUid`, and that must be a listed,
+    // approved dealer — an entry in `dealer_directory`. An order can never go
+    // to Cassia Seed directly, to a pending or rejected dealer, or to a
+    // made-up id. (Older orders without a dealer still exist and still read.)
     //
     // A signed-in farmer may READ an order that carries their own `uid` (this
     // powers "My orders" in their profile). A signed-in dealer may READ the
@@ -61,9 +62,8 @@ service cloud.firestore {
                     && (!('uid' in request.resource.data)
                         || (isSignedIn()
                             && request.resource.data.uid == request.auth.uid))
-                    && (!('dealerUid' in request.resource.data)
-                        || (request.resource.data.dealerUid is string
-                            && exists(/databases/$(database)/documents/dealer_directory/$(request.resource.data.dealerUid))));
+                    && request.resource.data.dealerUid is string
+                    && exists(/databases/$(database)/documents/dealer_directory/$(request.resource.data.dealerUid));
       allow read: if isAdmin()
                   || (isSignedIn() && resource.data.uid == request.auth.uid)
                   || isOwnDealerOrder();

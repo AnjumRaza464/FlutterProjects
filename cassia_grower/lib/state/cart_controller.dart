@@ -41,11 +41,13 @@ class CartController extends ChangeNotifier {
   /// The contact details from the farmer's last order, to pre-fill the next.
   CustomerDetails get customer => _customer;
 
-  /// The dealer the next order goes to (chosen in "Find a Dealer"), or null
-  /// when it goes straight to Cassia Seed. Kept on the phone with the cart.
+  /// The dealer the next order goes to (chosen in "Find a Dealer", or picked
+  /// at checkout when the farmer's district has one), or null while none is
+  /// chosen yet. Every order needs one before it can be sent. Kept on the
+  /// phone with the cart.
   OrderDealer? get dealer => _dealer;
 
-  /// Sends the next order to [dealer]; null sends it to Cassia Seed instead.
+  /// Sends the next order to [dealer]; null means none is chosen yet.
   void chooseDealer(OrderDealer? dealer) {
     _dealer = dealer;
     // The store has no delete, so "no dealer" is written as an empty value.
