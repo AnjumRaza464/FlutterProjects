@@ -6,6 +6,7 @@ import '../config/app_config.dart';
 import '../l10n/app_strings.dart';
 import '../models/cart_item.dart';
 import '../models/seed_order.dart';
+import '../services/farmer_details.dart';
 import '../services/order_service.dart';
 import '../services/suggested_dealer.dart';
 import '../state/cart_controller.dart';
@@ -32,6 +33,11 @@ import 'order_sent_screen.dart';
 /// own order list) and opens WhatsApp with the order written out, ready for
 /// the farmer to send to the dealer. The contact details are remembered on
 /// the phone for the next order.
+///
+/// The farmer doesn't type what they already gave: the form starts with the
+/// details of their last order, and anything still empty is filled in from
+/// their account (name, phone, and village or town). They can change any of
+/// it for this order.
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({
     super.key,
@@ -39,6 +45,7 @@ class CheckoutScreen extends StatefulWidget {
     this.dealerPicker,
     this.dealerSuggester,
     this.farmerGate,
+    this.farmerDetails,
   });
 
   /// Replaceable in tests; defaults to the real Firestore + WhatsApp service.
@@ -56,6 +63,11 @@ class CheckoutScreen extends StatefulWidget {
   /// to log in when not. Replaceable in tests; defaults to the Firebase-backed
   /// [requireFarmerLogin].
   final FarmerGate? farmerGate;
+
+  /// Finds the signed-in farmer's own details to start the form with.
+  /// Replaceable in tests; defaults to the Firebase-backed
+  /// [loadFarmerDetailsForOrder].
+  final FarmerDetailsLoader? farmerDetails;
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -105,6 +117,28 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     // Attaches the only dealer in the farmer's area, if the cart hasn't yet
     // (nothing happens when a dealer is already chosen).
     unawaited(_suggestDealer(cart));
+    unawaited(_fillFromAccount());
+  }
+
+  /// Fills the fields the last order left empty from the farmer's account.
+  /// Anything already there (remembered, or typed while this was loading) is
+  /// left alone.
+  Future<void> _fillFromAccount() async {
+    if (_name.text.isNotEmpty &&
+        _phone.text.isNotEmpty &&
+        _city.text.isNotEmpty) {
+      return;
+    }
+    final CustomerDetails? mine;
+    try {
+      mine = await (widget.farmerDetails ?? loadFarmerDetailsForOrder)();
+    } catch (_) {
+      return; // Nothing to offer; the farmer types their details.
+    }
+    if (mine == null || !mounted) return;
+    if (_name.text.isEmpty) _name.text = mine.name;
+    if (_phone.text.isEmpty) _phone.text = mine.phone;
+    if (_city.text.isEmpty) _city.text = mine.city;
   }
 
   Future<void> _suggestDealer(CartController cart) async {

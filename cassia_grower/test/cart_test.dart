@@ -8,11 +8,13 @@ import 'dart:math';
 
 import 'package:cassia_grower/data/local_store.dart';
 import 'package:cassia_grower/models/cart_item.dart';
+import 'package:cassia_grower/models/farmer_profile.dart';
 import 'package:cassia_grower/models/product.dart';
 import 'package:cassia_grower/models/seed_order.dart';
 import 'package:cassia_grower/screens/cart_screen.dart';
 import 'package:cassia_grower/screens/checkout_screen.dart';
 import 'package:cassia_grower/screens/find_dealer_screen.dart';
+import 'package:cassia_grower/services/farmer_details.dart';
 import 'package:cassia_grower/services/order_service.dart';
 import 'package:cassia_grower/state/cart_controller.dart';
 import 'package:cassia_grower/state/cart_scope.dart';
@@ -91,6 +93,28 @@ class _FakeOrders extends OrderService {
 /// The sign-in check for a farmer who is already logged in.
 Future<bool> _signedIn(BuildContext context) async => true;
 
+/// A farmer whose account has no details to offer the order form.
+Future<CustomerDetails?> _noAccountDetails() async => null;
+
+/// Opens checkout on its own for a signed-in farmer whose account offers
+/// [details], with [_dealer] already chosen.
+Future<void> _openCheckoutWithAccount(
+  WidgetTester tester,
+  CartController cart,
+  FarmerDetailsLoader details,
+) async {
+  await tester.binding.setSurfaceSize(const Size(480, 1600));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  cart.chooseDealer(_dealer);
+  await tester.pumpWidget(_app(
+      cart,
+      CheckoutScreen(
+          orderService: _FakeOrders(),
+          dealerSuggester: () async => null,
+          farmerGate: _signedIn,
+          farmerDetails: details)));
+}
+
 Widget _app(CartController cart, Widget home) {
   return CartScope(cart: cart, child: MaterialApp(home: home));
 }
@@ -105,6 +129,9 @@ Widget _app(CartController cart, Widget home) {
 ///
 /// Every order also needs a signed-in farmer. The [farmerGate] stands in for
 /// the sign-in check and lets everyone through unless a test gives its own.
+///
+/// The farmer's account offers no details to start the form with (the real
+/// lookup needs Firebase), so every test types them.
 Future<void> _openCheckout(
   WidgetTester tester,
   CartController cart,
@@ -128,7 +155,8 @@ Future<void> _openCheckout(
         CartScreen(
             orderService: orders,
             dealerSuggester: suggester,
-            farmerGate: gate)));
+            farmerGate: gate,
+            farmerDetails: _noAccountDetails)));
     await tester.tap(find.text('Continue'));
   } else {
     await tester.pumpWidget(_app(
@@ -137,7 +165,8 @@ Future<void> _openCheckout(
             orderService: orders,
             dealerPicker: dealerPicker,
             dealerSuggester: suggester,
-            farmerGate: gate)));
+            farmerGate: gate,
+            farmerDetails: _noAccountDetails)));
   }
   await tester.pumpAndSettle();
   await tester.enterText(find.widgetWithText(TextFormField, 'Your name'), name);
@@ -1103,6 +1132,124 @@ void main() {
           find.widgetWithText(TextFormField, '0300 1234567'), findsOneWidget);
       expect(
           find.widgetWithText(TextFormField, 'Tando Allahyar'), findsOneWidget);
+    });
+
+    group('details from the farmer\'s account', () {
+      const mine = CustomerDetails(
+          name: 'Sana Memon', phone: '03255557303', city: 'Goth Ali, Badin');
+
+      testWidgets('start the form on a first order', (tester) async {
+        final cart = CartController()..add(_tomato);
+        await _openCheckoutWithAccount(tester, cart, () async => mine);
+        await tester.pumpAndSettle();
+
+        expect(
+            find.widgetWithText(TextFormField, 'Sana Memon'), findsOneWidget);
+        expect(
+            find.widgetWithText(TextFormField, '03255557303'), findsOneWidget);
+        expect(find.widgetWithText(TextFormField, 'Goth Ali, Badin'),
+            findsOneWidget);
+      });
+
+      testWidgets('go out with the order when nothing is changed',
+          (tester) async {
+        final cart = CartController()..add(_tomato);
+        final orders = _FakeOrders();
+        await tester.binding.setSurfaceSize(const Size(480, 1600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        cart.chooseDealer(_dealer);
+        await tester.pumpWidget(_app(
+            cart,
+            CheckoutScreen(
+                orderService: orders,
+                dealerSuggester: () async => null,
+                farmerGate: _signedIn,
+                farmerDetails: () async => mine)));
+        await tester.pumpAndSettle();
+
+        await _tapSend(tester);
+
+        expect(orders.saved.single.customer.name, 'Sana Memon');
+        expect(orders.saved.single.customer.phone, '03255557303');
+        expect(orders.saved.single.customer.city, 'Goth Ali, Badin');
+      });
+
+      testWidgets('only fill what the last order left empty', (tester) async {
+        final cart = CartController()
+          ..add(_tomato)
+          ..rememberCustomer(
+              const CustomerDetails(name: 'Ali Khan', phone: '0300 1234567'));
+        await _openCheckoutWithAccount(tester, cart, () async => mine);
+        await tester.pumpAndSettle();
+
+        expect(find.widgetWithText(TextFormField, 'Ali Khan'), findsOneWidget);
+        expect(
+            find.widgetWithText(TextFormField, '0300 1234567'), findsOneWidget);
+        expect(find.widgetWithText(TextFormField, 'Goth Ali, Badin'),
+            findsOneWidget);
+        expect(find.widgetWithText(TextFormField, 'Sana Memon'), findsNothing);
+      });
+
+      testWidgets('never replace what the farmer typed while they loaded',
+          (tester) async {
+        final lookup = Completer<CustomerDetails?>();
+        final cart = CartController()..add(_tomato);
+        await _openCheckoutWithAccount(tester, cart, () => lookup.future);
+        await tester.pump();
+        await tester.enterText(
+            find.widgetWithText(TextFormField, 'Your name'), 'Bilal');
+
+        lookup.complete(mine);
+        await tester.pumpAndSettle();
+
+        expect(find.widgetWithText(TextFormField, 'Bilal'), findsOneWidget);
+        expect(
+            find.widgetWithText(TextFormField, '03255557303'), findsOneWidget);
+      });
+
+      testWidgets('leave the form empty when the lookup fails', (tester) async {
+        final cart = CartController()..add(_tomato);
+        await _openCheckoutWithAccount(
+            tester, cart, () async => throw StateError('offline'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.widgetWithText(TextFormField, 'Your name'), findsOneWidget);
+      });
+
+      test('a profile becomes the phone and place a farmer would write', () {
+        final details = customerDetailsFrom(const FarmerProfile(
+          uid: 'f1',
+          name: ' Sana Memon ',
+          phone: '923255557303',
+          district: 'Badin',
+          town: 'Badin',
+          village: 'Goth Ali',
+        ));
+
+        expect(details.name, 'Sana Memon');
+        expect(details.phone, '03255557303');
+        expect(CustomerDetails.isValidPhone(details.phone), isTrue);
+        expect(details.city, 'Goth Ali, Badin');
+      });
+
+      test('a profile with no village or town falls back to the district', () {
+        final details = customerDetailsFrom(const FarmerProfile(
+            uid: 'f1', name: 'Sana', phone: '923255557303', district: 'Badin'));
+
+        expect(details.city, 'Badin');
+      });
+
+      test('a town that repeats the village is written once', () {
+        final details = customerDetailsFrom(const FarmerProfile(
+            uid: 'f1',
+            name: 'Sana',
+            phone: '923255557303',
+            town: 'badin',
+            village: 'Badin'));
+
+        expect(details.city, 'Badin');
+      });
     });
 
     testWidgets('without WhatsApp, a saved order is still confirmed',

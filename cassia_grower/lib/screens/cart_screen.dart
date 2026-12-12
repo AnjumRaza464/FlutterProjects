@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_strings.dart';
 import '../models/cart_item.dart';
 import '../models/product.dart';
+import '../services/farmer_details.dart';
 import '../services/order_service.dart';
 import '../services/suggested_dealer.dart';
 import '../state/cart_controller.dart';
@@ -36,6 +37,7 @@ class CartScreen extends StatefulWidget {
     this.dealerPicker,
     this.dealerSuggester,
     this.farmerGate,
+    this.farmerDetails,
     this.embedded = false,
     this.onBrowse,
   });
@@ -56,6 +58,10 @@ class CartScreen extends StatefulWidget {
   /// asking them to log in when not; also passed on to checkout. Replaceable
   /// in tests; defaults to the Firebase-backed [requireFarmerLogin].
   final FarmerGate? farmerGate;
+
+  /// Passed on to checkout, which starts its form with the signed-in
+  /// farmer's own details. Replaceable in tests.
+  final FarmerDetailsLoader? farmerDetails;
 
   /// True when shown as the "Order" tab under the app's shared header: the
   /// screen then has no bar of its own and shows a page title instead.
@@ -141,7 +147,8 @@ class _CartScreenState extends State<CartScreen> {
             orderService: widget.orderService,
             dealerPicker: widget.dealerPicker,
             dealerSuggester: widget.dealerSuggester,
-            farmerGate: widget.farmerGate),
+            farmerGate: widget.farmerGate,
+            farmerDetails: widget.farmerDetails),
       ),
     );
   }
