@@ -45,8 +45,11 @@ class _SplashGateState extends State<SplashGate> {
   }
 }
 
-/// The brand screen itself: a fresh green gradient, the logo on its white chip,
-/// the "GROW WITH CASSIA" line, and a gold bar that sweeps in from the left.
+/// Fresh brand green used for the splash text and loading bar.
+const _splashGreen = Color(0xFF178F4E);
+
+/// The brand screen itself: a white background, the logo, the green
+/// "DOCTOR CASSIA" line, and a green bar that sweeps in from the left.
 class _CassiaSplash extends StatefulWidget {
   const _CassiaSplash({super.key});
 
@@ -74,25 +77,20 @@ class _CassiaSplashState extends State<_CassiaSplash>
 
   @override
   Widget build(BuildContext context) {
-    // Fresh brand green — matches the admin panel's sign-in background.
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF2EA863), Color(0xFF178F4E), Color(0xFF0F7A41)],
-        ),
-      ),
+    // A Material (not a bare Container) so the text gets the app's text style
+    // instead of Flutter's yellow-underlined fallback.
+    return Material(
+      color: Colors.white,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const CassiaLogo(height: 84),
             const SizedBox(height: 22),
-            Text(
-              'GROW WITH CASSIA',
+            const Text(
+              'DOCTOR CASSIA',
               style: TextStyle(
-                color: const Color(0xFFF1D98F),
+                color: _splashGreen,
                 fontSize: 13,
                 letterSpacing: 3,
                 fontWeight: FontWeight.w600,
@@ -107,7 +105,7 @@ class _CassiaSplashState extends State<_CassiaSplash>
   }
 }
 
-/// A 150×5 rounded track with a gold fill that slides in from the left,
+/// A 150×5 rounded track with a green fill that slides in from the left,
 /// mirroring the prototype's `translateX(-100% → 0)` sweep.
 class _LoadingBar extends StatelessWidget {
   const _LoadingBar({required this.progress});
@@ -126,8 +124,8 @@ class _LoadingBar extends StatelessWidget {
         child: Stack(
           children: [
             // The track.
-            Container(color: Colors.white.withValues(alpha: 0.19)),
-            // The gold fill, swept in from fully off the left edge.
+            Container(color: _splashGreen.withValues(alpha: 0.15)),
+            // The green fill, swept in from fully off the left edge.
             AnimatedBuilder(
               animation: progress,
               builder: (context, _) => Transform.translate(
@@ -135,7 +133,7 @@ class _LoadingBar extends StatelessWidget {
                 child: Container(
                   width: width,
                   height: height,
-                  color: const Color(0xFFF1D98F),
+                  color: _splashGreen,
                 ),
               ),
             ),
