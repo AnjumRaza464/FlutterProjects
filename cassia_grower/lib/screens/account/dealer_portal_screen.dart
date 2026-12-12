@@ -14,6 +14,7 @@ import '../../widgets/account_field.dart';
 import '../../widgets/cassia_header.dart';
 import '../../widgets/cassia_ui.dart';
 import '../../widgets/district_picker.dart';
+import '../../widgets/google_recovery_ui.dart';
 import 'dealer_orders_section.dart';
 
 /// The dealer side: sign in or apply for a dealership, and — once signed in —
@@ -120,12 +121,24 @@ class _DealerFormsState extends State<_DealerForms> {
       AccountError.alreadyExists => s.accountExistsError,
       AccountError.wrongCredentials => s.wrongMobileOrPassword,
       AccountError.network => s.noConnectionBody,
-      AccountError.other => s.somethingWentWrong,
+      _ => s.somethingWentWrong,
     };
   }
 
+  /// After a sign-in or an application, offers to link the dealer's email
+  /// (their Google account) so a forgotten password can be reset later.
+  /// Skipped once one is linked.
+  Future<void> _offerLink(NavigatorState navigator) => offerGoogleLink(
+        navigator,
+        widget.service.recovery,
+        kind: SecretKind.password,
+      );
+
   Future<void> _signIn() async {
     final s = context.s;
+    // Kept for the link offer below: by then this form has been replaced by
+    // the dashboard, so its own context can no longer open a sheet.
+    final navigator = Navigator.of(context);
     if (!CassiaAccounts.isValidMobile(_inPhone.text)) {
       setState(() => _error = s.enterValidMobile);
       return;
@@ -141,6 +154,7 @@ class _DealerFormsState extends State<_DealerForms> {
     try {
       await widget.service.login(phone: _inPhone.text, password: _inPass.text);
       // The StreamBuilder in DealerPortalScreen swaps to the dashboard.
+      await _offerLink(navigator);
     } on AccountException catch (e) {
       if (mounted) setState(() => _error = _message(e.error, signUp: false));
     } finally {
@@ -183,6 +197,7 @@ class _DealerFormsState extends State<_DealerForms> {
       setState(() => _error = s.enterCityTown);
       return;
     }
+    final navigator = Navigator.of(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -200,6 +215,7 @@ class _DealerFormsState extends State<_DealerForms> {
         notes: _notes.text.trim(),
       );
       // On success the StreamBuilder swaps to the dashboard (pending state).
+      await _offerLink(navigator);
     } on AccountException catch (e) {
       if (mounted) {
         setState(() {
@@ -288,7 +304,15 @@ class _DealerFormsState extends State<_DealerForms> {
           textInputAction: TextInputAction.done,
           onSubmitted: _busy ? null : _signIn,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 4),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: ForgotSecretLink(
+            recovery: widget.service.recovery,
+            kind: SecretKind.password,
+          ),
+        ),
+        const SizedBox(height: 12),
         _busy
             ? const _Spinner()
             : BlockButton(label: s.signInLabel, onTap: _signIn),
@@ -623,7 +647,14 @@ class _DealerDashboardState extends State<_DealerDashboard> {
                   onTap: () => _startEditing(account),
                 ),
               ],
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
+              // Link an email (a Google account), so a forgotten password can
+              // be reset without the old one.
+              GoogleRecoveryCard(
+                recovery: widget.service.recovery,
+                kind: SecretKind.password,
+              ),
+              const SizedBox(height: 14),
               BlockButton(
                 label: s.changePassword,
                 outlined: true,

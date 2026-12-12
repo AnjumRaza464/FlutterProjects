@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/dealer_account.dart';
 import 'account_exception.dart';
 import 'account_service.dart';
+import 'google_recovery.dart';
 
 /// Signs dealers in and out and stores their account/application in Firestore.
 ///
@@ -12,12 +13,24 @@ import 'account_service.dart';
 /// with status `pending`; a company admin later approves it and sets the
 /// balance, tier and awards (the dealer can only read those).
 class DealerAuthService {
-  DealerAuthService({FirebaseAuth? auth, FirebaseFirestore? firestore})
-      : _auth = auth ?? FirebaseAuth.instance,
-        _db = firestore ?? FirebaseFirestore.instance;
+  DealerAuthService({
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+    GoogleAuthGateway? google,
+  })  : _auth = auth ?? FirebaseAuth.instance,
+        _db = firestore ?? FirebaseFirestore.instance,
+        recovery = GoogleRecovery(
+          role: AccountRole.dealer,
+          auth: auth,
+          gateway: google,
+        );
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
+
+  /// Recovery with a Google account: linking one while signed in, and using
+  /// it to set a new password when the old one is forgotten.
+  final GoogleRecovery recovery;
 
   CollectionReference<Map<String, dynamic>> get _dealers =>
       _db.collection(CassiaAccounts.dealersCollection);

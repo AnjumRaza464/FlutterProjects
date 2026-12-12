@@ -11,6 +11,7 @@ import '../../widgets/account_field.dart';
 import '../../widgets/cassia_header.dart';
 import '../../widgets/cassia_ui.dart';
 import '../../widgets/district_picker.dart';
+import '../../widgets/google_recovery_ui.dart';
 import 'farmer_profile_screen.dart';
 
 /// The farmer's door: login with a mobile number and secret number (PIN), a
@@ -105,12 +106,15 @@ class _FarmerFormsState extends State<_FarmerForms> {
       AccountError.alreadyExists => s.accountExistsError,
       AccountError.wrongCredentials => s.wrongMobileOrPin,
       AccountError.network => s.noConnectionBody,
-      AccountError.other => s.somethingWentWrong,
+      _ => s.somethingWentWrong,
     };
   }
 
   Future<void> _login() async {
     final s = context.s;
+    // Kept for the link offer below: by then this form has been replaced by
+    // the account page, so its own context can no longer open a sheet.
+    final navigator = Navigator.of(context);
     if (!CassiaAccounts.isValidMobile(_loginPhone.text)) {
       setState(() => _error = s.enterValidMobile);
       return;
@@ -127,6 +131,7 @@ class _FarmerFormsState extends State<_FarmerForms> {
       await widget.service
           .login(phone: _loginPhone.text, pin: _loginPin.text.trim());
       if (mounted) _done(s.welcomeReady);
+      await _offerLink(navigator);
     } on AccountException catch (e) {
       if (mounted) setState(() => _error = _message(e.error, signUp: false));
     } finally {
@@ -176,8 +181,18 @@ class _FarmerFormsState extends State<_FarmerForms> {
     await _register();
   }
 
+  /// After a sign-in or sign-up, offers to link the farmer's email (their
+  /// Google account) so a forgotten secret number can be reset later.
+  /// Skipped once one is linked.
+  Future<void> _offerLink(NavigatorState navigator) => offerGoogleLink(
+        navigator,
+        widget.service.recovery,
+        kind: SecretKind.pin,
+      );
+
   Future<void> _register() async {
     final s = context.s;
+    final navigator = Navigator.of(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -193,6 +208,7 @@ class _FarmerFormsState extends State<_FarmerForms> {
         crops: _crops.toList(),
       );
       if (mounted) _done(s.welcomeReady);
+      await _offerLink(navigator);
     } on AccountException catch (e) {
       if (mounted) {
         setState(() {
@@ -286,7 +302,15 @@ class _FarmerFormsState extends State<_FarmerForms> {
           textInputAction: TextInputAction.done,
           onSubmitted: _busy ? null : _login,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 4),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: ForgotSecretLink(
+            recovery: widget.service.recovery,
+            kind: SecretKind.pin,
+          ),
+        ),
+        const SizedBox(height: 12),
         _busy
             ? const _Spinner()
             : BlockButton(label: s.loginLabel, onTap: _login),

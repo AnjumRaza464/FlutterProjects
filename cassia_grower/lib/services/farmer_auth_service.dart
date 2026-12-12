@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/farmer_profile.dart';
 import 'account_exception.dart';
 import 'account_service.dart';
+import 'google_recovery.dart';
 
 /// Signs farmers in and out and keeps their profile in Firestore.
 ///
@@ -11,12 +12,24 @@ import 'account_service.dart';
 /// (PIN). Behind the scenes the number becomes a Firebase Auth e-mail and the
 /// PIN is the password — the farmer never sees that.
 class FarmerAuthService {
-  FarmerAuthService({FirebaseAuth? auth, FirebaseFirestore? firestore})
-      : _auth = auth ?? FirebaseAuth.instance,
-        _db = firestore ?? FirebaseFirestore.instance;
+  FarmerAuthService({
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+    GoogleAuthGateway? google,
+  })  : _auth = auth ?? FirebaseAuth.instance,
+        _db = firestore ?? FirebaseFirestore.instance,
+        recovery = GoogleRecovery(
+          role: AccountRole.farmer,
+          auth: auth,
+          gateway: google,
+        );
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
+
+  /// Recovery with a Google account: linking one while signed in, and using
+  /// it to set a new secret number when the old one is forgotten.
+  final GoogleRecovery recovery;
 
   CollectionReference<Map<String, dynamic>> get _farmers =>
       _db.collection(CassiaAccounts.farmersCollection);

@@ -56,10 +56,22 @@ class CassiaAccounts {
       '${normalizePhone(phone)}@$dealerDomain';
 
   /// The role of the signed-in user, read from their e-mail suffix.
+  ///
+  /// The account's own e-mail is checked first. An account that has linked a
+  /// Google account for recovery also carries that Google e-mail in its
+  /// provider list, so the mobile-number sign-in's e-mail is looked for there
+  /// too — the role must not depend on which of the two Firebase reports first.
   static AccountRole roleOf(User? user) {
-    final email = user?.email ?? '';
-    if (email.endsWith('@$dealerDomain')) return AccountRole.dealer;
-    if (email.endsWith('@$farmerDomain')) return AccountRole.farmer;
+    if (user == null) return AccountRole.none;
+    final emails = [
+      user.email ?? '',
+      for (final info in user.providerData)
+        if (info.providerId == 'password') info.email ?? '',
+    ];
+    for (final email in emails) {
+      if (email.endsWith('@$dealerDomain')) return AccountRole.dealer;
+      if (email.endsWith('@$farmerDomain')) return AccountRole.farmer;
+    }
     return AccountRole.none;
   }
 }

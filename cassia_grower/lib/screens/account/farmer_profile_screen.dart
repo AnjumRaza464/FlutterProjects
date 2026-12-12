@@ -13,6 +13,7 @@ import '../../theme/app_palette.dart';
 import '../../widgets/account_field.dart';
 import '../../widgets/cassia_ui.dart';
 import '../../widgets/district_picker.dart';
+import '../../widgets/google_recovery_ui.dart';
 
 /// The signed-in farmer's own account page: their details (which they can
 /// edit), the orders they have placed, a button to change their secret number,
@@ -154,6 +155,13 @@ class _FarmerProfileViewState extends State<FarmerProfileView> {
             SectionTitle(s.myOrders),
             _OrdersList(uid: widget.uid, orders: _orders),
             SectionTitle(s.accountSection),
+            // Link an email (a Google account), so a forgotten secret number
+            // can be reset without the old one.
+            GoogleRecoveryCard(
+              recovery: widget.service.recovery,
+              kind: SecretKind.pin,
+            ),
+            const SizedBox(height: 14),
             BlockButton(
               label: s.changeSecretNumber,
               outlined: true,
