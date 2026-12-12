@@ -9,6 +9,7 @@ import 'package:cassia_grower/models/cart_item.dart';
 import 'package:cassia_grower/models/seed_order.dart';
 import 'package:cassia_grower/services/account_exception.dart';
 import 'package:cassia_grower/services/farmer_auth_service.dart';
+import 'package:cassia_grower/services/order_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
@@ -70,24 +71,31 @@ void main() {
       expect(data['channel'], 'whatsapp');
     });
 
-    test('an order placed while signed out carries no id', () async {
+    test('nobody can place an order while signed out', () async {
       final db = FakeFirebaseFirestore();
       final repo = OrderRepository(firestore: db, auth: MockFirebaseAuth());
 
-      await repo.save(_order('CS-2'));
+      await expectLater(repo.save(_order('CS-2')), throwsStateError);
 
-      final docs = await db.collection('orders').get();
-      expect(docs.docs.first.data().containsKey('uid'), isFalse);
+      expect((await db.collection('orders').get()).docs, isEmpty);
     });
 
-    test('a dealer is not treated as a farmer', () async {
+    test('a dealer is not treated as a farmer, so cannot order', () async {
       final db = FakeFirebaseFirestore();
       final repo = OrderRepository(firestore: db, auth: _dealer());
 
-      await repo.save(_order('CS-3'));
+      await expectLater(repo.save(_order('CS-3')), throwsStateError);
 
-      final docs = await db.collection('orders').get();
-      expect(docs.docs.first.data().containsKey('uid'), isFalse);
+      expect((await db.collection('orders').get()).docs, isEmpty);
+    });
+
+    test('the order service reports a signed-out order as failed', () async {
+      final db = FakeFirebaseFirestore();
+      final service = OrderService(
+          orders: OrderRepository(firestore: db, auth: MockFirebaseAuth()));
+
+      expect(await service.save(_order('CS-4')), SaveOutcome.failed);
+      expect((await db.collection('orders').get()).docs, isEmpty);
     });
   });
 

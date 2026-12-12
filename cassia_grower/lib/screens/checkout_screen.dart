@@ -12,6 +12,7 @@ import '../state/cart_controller.dart';
 import '../state/cart_scope.dart';
 import '../theme/app_palette.dart';
 import '../widgets/dealer_banner.dart';
+import '../widgets/farmer_login_gate.dart';
 import '../widgets/removed_notice.dart';
 import 'find_dealer_screen.dart';
 import 'order_sent_screen.dart';
@@ -19,7 +20,9 @@ import 'order_sent_screen.dart';
 /// The last step of ordering: the dealer the order goes to, the farmer's
 /// contact details, a summary of the cart, and "Send order on WhatsApp".
 ///
-/// Every order goes to a Cassia Seed dealer, never to Cassia Seed directly.
+/// Only a signed-in farmer can send an order; anyone else is asked to log in
+/// first. Every order goes to a Cassia Seed dealer, never to Cassia Seed
+/// directly.
 /// The cart attaches the only dealer in the farmer's area by itself (see
 /// [CartController.suggestDealer]); checkout tries once more in case that
 /// hadn't happened yet. Otherwise the farmer chooses in Find a Dealer, and
@@ -35,6 +38,7 @@ class CheckoutScreen extends StatefulWidget {
     this.orderService,
     this.dealerPicker,
     this.dealerSuggester,
+    this.farmerGate,
   });
 
   /// Replaceable in tests; defaults to the real Firestore + WhatsApp service.
@@ -47,6 +51,11 @@ class CheckoutScreen extends StatefulWidget {
   /// Replaceable in tests; defaults to the Firebase-backed lookup of the one
   /// dealer in the farmer's area.
   final DealerSuggester? dealerSuggester;
+
+  /// Checks that a farmer is signed in before anything is sent, asking them
+  /// to log in when not. Replaceable in tests; defaults to the Firebase-backed
+  /// [requireFarmerLogin].
+  final FarmerGate? farmerGate;
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -117,6 +126,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _send() async {
     final cart = CartScope.read(context);
     if (_sending || cart.isEmpty) return;
+    // No order without a farmer account. The cart already checked, but the
+    // farmer may have signed out since, so nothing is saved or sent to
+    // WhatsApp until this passes.
+    final allowed = await (widget.farmerGate ?? requireFarmerLogin)(context);
+    if (!allowed || !mounted || _sending || cart.isEmpty) return;
     final dealer = cart.dealer;
     if (dealer == null) {
       // No order without a dealer: point at the card and open the picker.

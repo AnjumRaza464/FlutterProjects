@@ -10,6 +10,7 @@ import '../state/cart_scope.dart';
 import '../theme/app_palette.dart';
 import '../widgets/cassia_ui.dart';
 import '../widgets/dealer_banner.dart';
+import '../widgets/farmer_login_gate.dart';
 import '../widgets/product_image.dart';
 import '../widgets/quantity_stepper.dart';
 import '../widgets/removed_notice.dart';
@@ -18,6 +19,7 @@ import 'find_dealer_screen.dart';
 
 /// The cart: every variety the farmer has picked, with its quantity, and the
 /// dealer the order will go to. Every order goes to a Cassia Seed dealer.
+/// Only a signed-in farmer can order: Continue asks anyone else to log in.
 /// When the farmer's area has exactly one, the cart attaches that dealer by
 /// itself and says so, with Change to pick another; otherwise it asks the
 /// farmer to choose, in Find a Dealer (their area's dealers first, every
@@ -33,6 +35,7 @@ class CartScreen extends StatefulWidget {
     this.orderService,
     this.dealerPicker,
     this.dealerSuggester,
+    this.farmerGate,
     this.embedded = false,
     this.onBrowse,
   });
@@ -48,6 +51,11 @@ class CartScreen extends StatefulWidget {
   /// no dealer is chosen; also passed on to checkout. Replaceable in tests;
   /// defaults to the Firebase-backed lookup.
   final DealerSuggester? dealerSuggester;
+
+  /// Checks that a farmer is signed in before the order goes on to checkout,
+  /// asking them to log in when not; also passed on to checkout. Replaceable
+  /// in tests; defaults to the Firebase-backed [requireFarmerLogin].
+  final FarmerGate? farmerGate;
 
   /// True when shown as the "Order" tab under the app's shared header: the
   /// screen then has no bar of its own and shows a page title instead.
@@ -121,6 +129,22 @@ class _CartScreenState extends State<CartScreen> {
 
   Future<void> _pickDealer(BuildContext context) =>
       (widget.dealerPicker ?? pickDealerForOrder)(context);
+
+  /// Continue: on to checkout, but only for a signed-in farmer. Anyone else
+  /// is asked to log in first, and goes on once they have.
+  Future<void> _continue() async {
+    final ok = await (widget.farmerGate ?? requireFarmerLogin)(context);
+    if (!ok || !mounted || CartScope.read(context).isEmpty) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CheckoutScreen(
+            orderService: widget.orderService,
+            dealerPicker: widget.dealerPicker,
+            dealerSuggester: widget.dealerSuggester,
+            farmerGate: widget.farmerGate),
+      ),
+    );
+  }
 
   Widget _empty(BuildContext context) {
     final c = context.colors;
@@ -260,14 +284,7 @@ class _CartScreenState extends State<CartScreen> {
               ),
               const SizedBox(height: 10),
               FilledButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => CheckoutScreen(
-                        orderService: widget.orderService,
-                        dealerPicker: widget.dealerPicker,
-                        dealerSuggester: widget.dealerSuggester),
-                  ),
-                ),
+                onPressed: _continue,
                 icon: const Icon(Icons.arrow_forward),
                 label: Text(s.continueLabel),
                 style: FilledButton.styleFrom(

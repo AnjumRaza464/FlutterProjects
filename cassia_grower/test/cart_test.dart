@@ -17,6 +17,7 @@ import 'package:cassia_grower/services/order_service.dart';
 import 'package:cassia_grower/state/cart_controller.dart';
 import 'package:cassia_grower/state/cart_scope.dart';
 import 'package:cassia_grower/widgets/cart_button.dart';
+import 'package:cassia_grower/widgets/farmer_login_gate.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -87,6 +88,9 @@ class _FakeOrders extends OrderService {
   }
 }
 
+/// The sign-in check for a farmer who is already logged in.
+Future<bool> _signedIn(BuildContext context) async => true;
+
 Widget _app(CartController cart, Widget home) {
   return CartScope(cart: cart, child: MaterialApp(home: home));
 }
@@ -98,6 +102,9 @@ Widget _app(CartController cart, Widget home) {
 /// Every order needs a dealer, so unless [withDealer] is off the cart gets
 /// [_dealer] first. The [dealerSuggester] (checkout's own pick of the only
 /// dealer nearby) suggests nothing unless a test gives one.
+///
+/// Every order also needs a signed-in farmer. The [farmerGate] stands in for
+/// the sign-in check and lets everyone through unless a test gives its own.
 Future<void> _openCheckout(
   WidgetTester tester,
   CartController cart,
@@ -107,15 +114,21 @@ Future<void> _openCheckout(
   String city = 'Tando Allahyar',
   DealerPicker? dealerPicker,
   DealerSuggester? dealerSuggester,
+  FarmerGate? farmerGate,
   bool withDealer = true,
 }) async {
   await tester.binding.setSurfaceSize(const Size(480, 1600));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   if (withDealer && cart.dealer == null) cart.chooseDealer(_dealer);
   final suggester = dealerSuggester ?? () async => null;
+  final gate = farmerGate ?? _signedIn;
   if (dealerPicker == null) {
     await tester.pumpWidget(_app(
-        cart, CartScreen(orderService: orders, dealerSuggester: suggester)));
+        cart,
+        CartScreen(
+            orderService: orders,
+            dealerSuggester: suggester,
+            farmerGate: gate)));
     await tester.tap(find.text('Continue'));
   } else {
     await tester.pumpWidget(_app(
@@ -123,7 +136,8 @@ Future<void> _openCheckout(
         CheckoutScreen(
             orderService: orders,
             dealerPicker: dealerPicker,
-            dealerSuggester: suggester)));
+            dealerSuggester: suggester,
+            farmerGate: gate)));
   }
   await tester.pumpAndSettle();
   await tester.enterText(find.widgetWithText(TextFormField, 'Your name'), name);
@@ -730,6 +744,78 @@ void main() {
       expect(find.text('Ordering from'), findsNothing);
     });
 
+    testWidgets('Continue takes a signed-in farmer on to checkout',
+        (tester) async {
+      final cart = CartController()
+        ..add(_tomato)
+        ..chooseDealer(_dealer);
+      await tester.pumpWidget(_app(
+          cart,
+          CartScreen(
+              orderService: _FakeOrders(),
+              dealerSuggester: () async => null,
+              farmerGate: _signedIn)));
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Your details'), findsOneWidget);
+    });
+
+    testWidgets('Continue stops anyone who is not logged in as a farmer',
+        (tester) async {
+      final cart = CartController()
+        ..add(_tomato)
+        ..chooseDealer(_dealer);
+      var asked = 0;
+      await tester.pumpWidget(_app(
+          cart,
+          CartScreen(
+              orderService: _FakeOrders(),
+              dealerSuggester: () async => null,
+              farmerGate: (context) async {
+                asked++;
+                return false;
+              })));
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      // Asked to log in, and still on the cart with everything in it.
+      expect(asked, 1);
+      expect(find.text('Your details'), findsNothing);
+      expect(find.text('Your cart'), findsOneWidget);
+      expect(cart.quantityOf('tomato'), 1);
+    });
+
+    testWidgets('a signed-out visitor is told to log in before ordering',
+        (tester) async {
+      // The real check: nobody is signed in here, so the sheet comes up.
+      final cart = CartController()
+        ..add(_tomato)
+        ..chooseDealer(_dealer);
+      await tester.pumpWidget(_app(
+          cart,
+          CartScreen(
+              orderService: _FakeOrders(),
+              dealerSuggester: () async => null)));
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Login to place your order'), findsOneWidget);
+      expect(find.textContaining('Only a farmer account can place an order'),
+          findsOneWidget);
+      expect(find.text('Farmer login'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Login to place your order'), findsNothing);
+      expect(find.text('Your details'), findsNothing);
+      expect(cart.quantityOf('tomato'), 1);
+    });
+
     testWidgets('a quantity can be typed for a large order', (tester) async {
       final cart = CartController()..add(_tomato);
       await tester.pumpWidget(_app(cart, const CartScreen()));
@@ -793,6 +879,37 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Your cart is empty'), findsOneWidget);
+    });
+
+    testWidgets('nothing is sent unless a farmer is logged in',
+        (tester) async {
+      // Signed in when the cart was opened, signed out by the time they send.
+      final cart = CartController()..add(_tomato);
+      final orders = _FakeOrders();
+      var signedIn = true;
+      var asked = 0;
+      await _openCheckout(tester, cart, orders, farmerGate: (context) async {
+        asked++;
+        return signedIn;
+      });
+      signedIn = false;
+      asked = 0;
+
+      await _tapSend(tester);
+
+      expect(asked, 1);
+      expect(orders.saved, isEmpty);
+      expect(orders.opened, isEmpty);
+      expect(find.text('Send order on WhatsApp'), findsOneWidget);
+      expect(cart.quantityOf('tomato'), 1);
+
+      // Once they have logged in, the same order goes through.
+      signedIn = true;
+      await _tapSend(tester);
+
+      expect(orders.saved, hasLength(1));
+      expect(orders.opened, hasLength(1));
+      expect(cart.isEmpty, isTrue);
     });
 
     testWidgets('missing or invalid details stop the order', (tester) async {

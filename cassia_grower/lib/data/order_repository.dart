@@ -10,7 +10,8 @@ import '../services/account_service.dart';
 /// with the signed-in dealer for their dashboard.
 ///
 /// The admin web panel is what reads every order (see OrderAdminService);
-/// here a farmer may only create an order and read the ones stamped with
+/// here a signed-in farmer may only create an order (stamped with their own
+/// id; nobody can order without an account) and read the ones stamped with
 /// their own id, and a dealer may read and update the status of the orders
 /// that carry their `dealerUid`. The Firestore rules enforce both.
 class OrderRepository {
@@ -31,17 +32,19 @@ class OrderRepository {
   /// it; while the phone is offline the write waits in Firestore's local
   /// queue and is sent when the connection returns.
   ///
-  /// When a farmer is signed in, the order is stamped with their id so it can
-  /// show up later under "My orders" in their profile. An order placed while
-  /// signed out carries no id and stays private to the admin panel.
-  Future<void> save(SeedOrder order) {
+  /// Only a signed-in farmer can place an order: the order is stamped with
+  /// their id, which the rules require and which lists it under "My orders"
+  /// in their profile. With nobody signed in, or a dealer, this throws a
+  /// [StateError] and nothing is written. (The cart and checkout ask for the
+  /// login long before this; it is the last line of defence.)
+  Future<void> save(SeedOrder order) async {
     final user = _authInstance.currentUser;
-    final farmerUid =
-        CassiaAccounts.roleOf(user) == AccountRole.farmer ? user!.uid : null;
-    return _db.collection('orders').doc().set({
+    if (user == null || CassiaAccounts.roleOf(user) != AccountRole.farmer) {
+      throw StateError('Only a signed-in farmer can place an order.');
+    }
+    await _db.collection('orders').doc().set({
       ...order.toMap(),
-      // Dropped entirely when nobody is signed in (null-aware map entry).
-      'uid': ?farmerUid,
+      'uid': user.uid,
       'status': 'new',
       'channel': 'whatsapp',
       'createdAt': FieldValue.serverTimestamp(),
