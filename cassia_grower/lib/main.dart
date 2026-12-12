@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,9 +32,13 @@ Future<void> main() async {
   // The cart follows the live catalog, so a variety that stops being
   // available leaves the cart straight away. When the farmer's area has
   // exactly one dealer, the cart attaches that dealer to the order itself.
+  // It also follows who is signed in, so the dealer and contact details of
+  // one account are forgotten when that account signs out.
   final cart =
       CartController(store: store, dealerSuggester: suggestDealerForOrder)
-        ..watchCatalog(ProductRepository().watchProducts());
+        ..watchCatalog(ProductRepository().watchProducts())
+        ..watchAccount(
+            FirebaseAuth.instance.authStateChanges().map((user) => user?.uid));
 
   runApp(CassiaApp(
     settings: settings,

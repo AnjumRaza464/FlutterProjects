@@ -19,6 +19,11 @@ typedef DealerSuggester = Future<OrderDealer?> Function();
 /// The cart (and the farmer's contact details from their last order) are kept
 /// on the phone, so they survive the app being closed.
 ///
+/// The dealer and the contact details belong to whoever was signed in when
+/// they were saved. Once that account signs out (or another signs in), they
+/// are forgotten, so the next person on the phone never sees them (see
+/// [watchAccount]). The seeds in the cart stay.
+///
 /// Every order goes to a dealer. The farmer picks one in Find a Dealer, or the
 /// cart picks it for them as soon as seeds go in, when their area has exactly
 /// one dealer (see [suggestDealer]); with more than one, or none, they choose.
@@ -37,6 +42,10 @@ class CartController extends ChangeNotifier {
   static const _customerKey = 'cart.customer.v1';
   static const _dealerKey = 'cart.dealer.v1';
 
+  /// The id of the account that was signed in when last seen: empty for
+  /// nobody, and missing until [watchAccount] has heard for the first time.
+  static const _accountKey = 'cart.account.v1';
+
   final LocalStore _store;
   final DealerSuggester? _suggester;
   final List<CartItem> _items = [];
@@ -44,8 +53,13 @@ class CartController extends ChangeNotifier {
   OrderDealer? _dealer;
   bool _dealerSuggested = false;
   Future<void>? _suggesting;
+
+  /// Goes up each time the dealer and details are forgotten, so a dealer
+  /// lookup started for the account before never lands on the one after.
+  int _forgotten = 0;
   List<String> _removedNotice = const [];
   StreamSubscription<List<Product>>? _catalog;
+  StreamSubscription<String?>? _account;
 
   List<CartItem> get items => List.unmodifiable(_items);
   bool get isEmpty => _items.isEmpty;
@@ -85,9 +99,12 @@ class CartController extends ChangeNotifier {
       return Future.value();
     }
     return _suggesting ??= () async {
+      final startedFor = _forgotten;
       try {
         final dealer = await suggest();
         if (dealer == null || _dealer != null || _items.isEmpty) return;
+        // Whoever this lookup was for has signed out since.
+        if (startedFor != _forgotten) return;
         _dealerSuggested = true;
         _setDealer(dealer);
       } catch (_) {
@@ -165,6 +182,50 @@ class CartController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Forgets who was ordering: the dealer and the contact details from the
+  /// last order. The seeds in the cart stay, so whoever logs in next can
+  /// still send them, to their own dealer and under their own name.
+  void forgetFarmer() {
+    _forgotten++;
+    final hadDetails = _customer.name.isNotEmpty ||
+        _customer.phone.isNotEmpty ||
+        _customer.city.isNotEmpty;
+    if (_dealer == null && !hadDetails) return;
+    _customer = const CustomerDetails();
+    _dealer = null;
+    _dealerSuggested = false;
+    // The store has no delete, so "nothing saved" is written as empty.
+    unawaited(_store.write(_customerKey, ''));
+    unawaited(_store.write(_dealerKey, ''));
+    notifyListeners();
+  }
+
+  /// Follows who is signed in, given the account id each time it changes
+  /// (null for nobody), and calls [forgetFarmer] when the account the saved
+  /// dealer and details belong to is no longer the one signed in: it signed
+  /// out, or another account signed in.
+  ///
+  /// The last account is kept on the phone, so this still works when the
+  /// sign-out happened while the app was closed. Signing in from signed-out
+  /// forgets nothing: a visitor may pick a dealer first and log in after.
+  void watchAccount(Stream<String?> accountIds) {
+    _account?.cancel();
+    // A failed read tells us nothing new, so it's ignored.
+    _account = accountIds.listen(_accountChanged, onError: (Object _) {});
+  }
+
+  void _accountChanged(String? accountId) {
+    final now = accountId ?? '';
+    final before = _store.read(_accountKey);
+    if (before == now) return;
+    // Nothing recorded yet means the saved dealer and details are from before
+    // the app kept track of whose they were. With nobody signed in they can't
+    // be this visitor's, so they go too.
+    final ownerLeft = before == null ? now.isEmpty : before.isNotEmpty;
+    if (ownerLeft) forgetFarmer();
+    unawaited(_store.write(_accountKey, now));
+  }
+
   void dismissRemovedNotice() {
     if (_removedNotice.isEmpty) return;
     _removedNotice = const [];
@@ -215,6 +276,7 @@ class CartController extends ChangeNotifier {
   @override
   void dispose() {
     _catalog?.cancel();
+    _account?.cancel();
     super.dispose();
   }
 
@@ -242,7 +304,7 @@ class CartController extends ChangeNotifier {
     }
     try {
       final saved = _store.read(_customerKey);
-      if (saved != null) {
+      if (saved != null && saved.isNotEmpty) {
         _customer = CustomerDetails.fromMap(
             Map<String, dynamic>.from(jsonDecode(saved) as Map));
       }

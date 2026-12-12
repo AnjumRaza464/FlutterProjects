@@ -401,6 +401,162 @@ void main() {
       });
     });
 
+    group('signed-in account', () {
+      // The dealer and contact details belong to the account that saved
+      // them, so they go when that account is no longer the one signed in.
+      const details = CustomerDetails(
+          name: 'Ali Khan', phone: '03001234567', city: 'Hyderabad');
+
+      test('signing out forgets the dealer and details, not the seeds', () {
+        final store = MemoryStore();
+        final accounts = StreamController<String?>(sync: true);
+        addTearDown(accounts.close);
+        final cart = CartController(store: store)..watchAccount(accounts.stream);
+        accounts.add('farmer-1');
+        cart
+          ..add(_tomato, quantity: 2)
+          ..chooseDealer(_dealer)
+          ..rememberCustomer(details);
+
+        accounts.add(null);
+
+        expect(cart.dealer, isNull);
+        expect(cart.customer.name, '');
+        expect(cart.customer.phone, '');
+        expect(cart.quantityOf('tomato'), 2);
+        final restarted = CartController(store: store);
+        expect(restarted.dealer, isNull);
+        expect(restarted.customer.name, '');
+        expect(restarted.quantityOf('tomato'), 2);
+      });
+
+      test('logging in keeps the dealer a visitor chose first', () {
+        final accounts = StreamController<String?>(sync: true);
+        addTearDown(accounts.close);
+        final cart = CartController()..watchAccount(accounts.stream);
+        accounts.add(null);
+        cart
+          ..add(_tomato)
+          ..chooseDealer(_dealer);
+
+        accounts.add('farmer-1');
+
+        expect(cart.dealer?.uid, _dealer.uid);
+      });
+
+      test('another account signing in forgets them', () {
+        final accounts = StreamController<String?>(sync: true);
+        addTearDown(accounts.close);
+        final cart = CartController()..watchAccount(accounts.stream);
+        accounts.add('farmer-1');
+        cart
+          ..add(_tomato)
+          ..chooseDealer(_dealer)
+          ..rememberCustomer(details);
+
+        accounts.add('farmer-2');
+
+        expect(cart.dealer, isNull);
+        expect(cart.customer.name, '');
+      });
+
+      test('the same account after a restart keeps them', () {
+        final store = MemoryStore();
+        final before = StreamController<String?>(sync: true);
+        addTearDown(before.close);
+        CartController(store: store)
+          ..watchAccount(before.stream)
+          ..add(_tomato)
+          ..chooseDealer(_dealer)
+          ..rememberCustomer(details);
+        before.add('farmer-1');
+
+        final after = StreamController<String?>(sync: true);
+        addTearDown(after.close);
+        final restarted = CartController(store: store)
+          ..watchAccount(after.stream);
+        after.add('farmer-1');
+
+        expect(restarted.dealer?.uid, _dealer.uid);
+        expect(restarted.customer.name, 'Ali Khan');
+      });
+
+      test('a sign-out while the app was closed is noticed on restart', () {
+        final store = MemoryStore();
+        final before = StreamController<String?>(sync: true);
+        addTearDown(before.close);
+        CartController(store: store)
+          ..watchAccount(before.stream)
+          ..add(_tomato)
+          ..chooseDealer(_dealer)
+          ..rememberCustomer(details);
+        before.add('farmer-1');
+
+        final after = StreamController<String?>(sync: true);
+        addTearDown(after.close);
+        final restarted = CartController(store: store)
+          ..watchAccount(after.stream);
+        after.add(null);
+
+        expect(restarted.dealer, isNull);
+        expect(restarted.customer.name, '');
+        expect(restarted.quantityOf('tomato'), 1);
+      });
+
+      group('saved before accounts were followed', () {
+        MemoryStore leftovers() {
+          final store = MemoryStore();
+          CartController(store: store)
+            ..add(_tomato)
+            ..chooseDealer(_dealer)
+            ..rememberCustomer(details);
+          return store;
+        }
+
+        test('is forgotten when nobody is signed in', () {
+          final accounts = StreamController<String?>(sync: true);
+          addTearDown(accounts.close);
+          final cart = CartController(store: leftovers())
+            ..watchAccount(accounts.stream);
+
+          accounts.add(null);
+
+          expect(cart.dealer, isNull);
+          expect(cart.customer.name, '');
+          expect(cart.quantityOf('tomato'), 1);
+        });
+
+        test('is kept for the account that is signed in', () {
+          final accounts = StreamController<String?>(sync: true);
+          addTearDown(accounts.close);
+          final cart = CartController(store: leftovers())
+            ..watchAccount(accounts.stream);
+
+          accounts.add('farmer-1');
+
+          expect(cart.dealer?.uid, _dealer.uid);
+          expect(cart.customer.name, 'Ali Khan');
+        });
+      });
+
+      test('a dealer lookup that ends after signing out is not attached',
+          () async {
+        final lookup = Completer<OrderDealer?>();
+        final accounts = StreamController<String?>(sync: true);
+        addTearDown(accounts.close);
+        final cart = CartController(dealerSuggester: () => lookup.future)
+          ..watchAccount(accounts.stream);
+        accounts.add('farmer-1');
+        cart.add(_tomato); // starts the lookup for farmer-1
+
+        accounts.add(null);
+        lookup.complete(_dealer);
+        await pumpEventQueue();
+
+        expect(cart.dealer, isNull);
+      });
+    });
+
     group('suggested dealer', () {
       // The cart attaches the only dealer in the farmer's area by itself, the
       // moment the first seed goes in; the farmer can still change it.
