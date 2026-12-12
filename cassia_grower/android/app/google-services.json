@@ -12,7 +12,20 @@
           "package_name": "com.cassiaseed.cassia_grower"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "386164701397-83bongdqn90kip1dr658f1cb11mp9n52.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.cassiaseed.cassia_grower",
+            "certificate_hash": "742e1dfab299c359bd34f375068615ab4dac92d7"
+          }
+        },
+        {
+          "client_id": "386164701397-rlgdggsnn2phktql0ll2m0v06aifiro9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyA5Lt_ndD5Vqb28RU02-CzbiYeOpLbynoA"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "386164701397-rlgdggsnn2phktql0ll2m0v06aifiro9.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "386164701397-m4q6j9365r014cnv77ipqes5erle7aur.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.cassiaseed.cassiaGrower"
+              }
+            }
+          ]
         }
       }
     }
