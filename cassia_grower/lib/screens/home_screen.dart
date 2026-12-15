@@ -19,6 +19,7 @@ import '../widgets/product_card.dart';
 import '../widgets/product_image.dart';
 import '../widgets/weather_card.dart';
 import 'about_screen.dart';
+import 'account/farmer_auth_screen.dart';
 import 'ask_cassia_screen.dart';
 import 'find_dealer_screen.dart';
 import 'legal_sheet.dart';
@@ -75,6 +76,14 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openMore() {
     Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => const MoreScreen()));
+  }
+
+  /// "My Farm" opens the farmer's own account page, the same page as
+  /// "My Profile" in the header menu. A visitor who is not signed in gets the
+  /// farmer login there instead.
+  void _openMyFarm() {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const FarmerAuthScreen()));
   }
 
   void _openFindDealer() {
@@ -171,6 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
             padded(_QuickActions(
               onTab: widget.onOpenTab,
               onMore: _openMore,
+              onMyFarm: _openMyFarm,
               onFindDealer: _openFindDealer,
               onAbout: _openAbout,
             )),
@@ -658,11 +668,13 @@ class _QuickActions extends StatelessWidget {
   const _QuickActions(
       {required this.onTab,
       required this.onMore,
+      required this.onMyFarm,
       required this.onFindDealer,
       required this.onAbout});
 
   final void Function(int index) onTab;
   final VoidCallback onMore;
+  final VoidCallback onMyFarm;
   final VoidCallback onFindDealer;
   final VoidCallback onAbout;
 
@@ -676,7 +688,7 @@ class _QuickActions extends StatelessWidget {
       ('🛒', s.myOrder, () => onTab(4)),
       ('📞', s.support, onMore),
       ('🏢', s.aboutUs, onAbout),
-      ('🚜', s.myFarm, onMore),
+      ('🚜', s.myFarm, onMyFarm),
       ('📍', s.findDealer, onFindDealer),
     ];
     return Padding(
