@@ -27,19 +27,29 @@ instantly:
 
 ## 2. Updating the ADMIN PANEL (website)
 
-**First time only** — set up hosting (choose `build/web` as the public folder,
-single-page app = **Yes**, do **not** overwrite index.html):
+The admin panel has its **own** website, separate from the farmer one:
+
+- Admin panel: https://cassia-seed-admin.web.app
+- Farmer app (web): https://cassia-seed.web.app
+
+Hosting is already set up, so there is no first-time step.
+
+**Every time you change the admin code**, run these in order:
 
 ```powershell
-firebase init hosting
+flutter build web -t lib/admin/main_admin.dart --release
+Remove-Item -Recurse -Force hosting-admin\public -ErrorAction SilentlyContinue
+Copy-Item -Recurse build\web hosting-admin\public
+cd hosting-admin
+firebase deploy --only hosting --project cassia-seed
+cd ..
 ```
 
-**Every time you change the admin code:**
+> ⚠️ Run the deploy from inside `hosting-admin`, **never** from the project
+> folder. From the project folder it publishes whatever is in `build\web` to the
+> **farmer** website, so after an admin build farmers would see the admin login.
 
-```powershell
-flutter build web -t lib/admin/main_admin.dart
-firebase deploy --only hosting
-```
+More detail: `hosting-admin/README.md`.
 
 Everyone opening the link sees the new version immediately.
 
@@ -129,7 +139,7 @@ The live website / installed app change only when you build + deploy/distribute
 | I changed… | Command(s) to run | Who sees it, when |
 |---|---|---|
 | A product / order (in the panel) | *(nothing)* | Everyone, instantly |
-| Admin panel code | `flutter build web -t lib/admin/main_admin.dart` → `firebase deploy --only hosting` | Everyone, on next page load |
+| Admin panel code | The steps in section 2 (deploy from `hosting-admin`) | Everyone, on next page load |
 | Farmer app code | `flutter build apk --release` → share APK (or Play Store) | After they install the update |
 | Crop Doctor / Ask Cassia | `firebase deploy --only functions` | Instantly after deploy |
 | Security rules | `firebase deploy --only firestore:rules` | Instantly after deploy |

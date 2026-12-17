@@ -167,18 +167,27 @@ Notes:
 
 ---
 
-## Deploy the panel (optional, later)
+## Deploy the panel
 
-To host the panel online:
+The panel is hosted on its **own** site, https://cassia-seed-admin.web.app,
+separate from the farmer app (https://cassia-seed.web.app). To publish a new
+version, run these from the project folder, in order:
 
 ```powershell
-flutter build web -t lib/admin/main_admin.dart
+flutter build web -t lib/admin/main_admin.dart --release
+Remove-Item -Recurse -Force hosting-admin\public -ErrorAction SilentlyContinue
+Copy-Item -Recurse build\web hosting-admin\public
+cd hosting-admin
+firebase deploy --only hosting --project cassia-seed
+cd ..
 ```
 
-The build lands in `build/web`. You can deploy it with Firebase Hosting
-(`firebase init hosting` → public dir `build/web`, then
-`firebase deploy --only hosting`). Keep it on a separate site/URL from the
-farmer app.
+> **IMPORTANT:** run the deploy from inside `hosting-admin`, never from the
+> project folder. From the project folder it publishes whatever is in
+> `build\web` to the **farmer** website, so after an admin build farmers would
+> see the admin login.
+
+More detail: `hosting-admin/README.md`.
 
 ---
 
