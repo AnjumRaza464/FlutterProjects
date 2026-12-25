@@ -11,12 +11,12 @@
  *
  * Running both server-side keeps the OpenAI API key off the farmer's device.
  */
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError, CallableRequest } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { defineSecret } from "firebase-functions/params";
 import * as logger from "firebase-functions/logger";
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, Timestamp, FieldValue } from "firebase-admin/firestore";
 import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
 // OpenAI's zod helper targets zod v4 (it does `require("zod/v4")`), bundled in
@@ -44,6 +44,18 @@ initializeApp();
  * current best/cheapest vision-capable model names).
  */
 const MODEL = "gpt-4o-mini";
+
+/** Returns the calling farmer's uid, or rejects if they are not signed in. */
+function requireAuth(request: CallableRequest): string {
+  const uid = request.auth?.uid;
+  if (!uid) {
+    throw new HttpsError(
+      "unauthenticated",
+      "Please sign in to use the AI Assistant."
+    );
+  }
+  return uid;
+}
 
 /** Maps an OpenAI SDK failure to an error the app can show to the farmer. */
 function toHttpsError(err: unknown, genericMessage: string): HttpsError {
@@ -131,6 +143,47 @@ const MAX_PHOTOS = 3;
 /** Largest single photo accepted, in base64 characters (about 3 MB). */
 const MAX_PHOTO_CHARS = 4_000_000;
 
+/** How many images one farmer may send to Crop Doctor in a rolling window. */
+const MAX_IMAGES_PER_WINDOW = 4;
+/** The rolling window's length, in milliseconds (24 hours). */
+const IMAGE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Checks the farmer's rolling 24h image quota and, if there is room, records
+ * this request's images against it.
+ *
+ * Throws a `resource-exhausted` error if this request would go over
+ * `MAX_IMAGES_PER_WINDOW`. Otherwise returns how many images the farmer has
+ * left after this request.
+ */
+async function checkAndRecordImageQuota(
+  uid: string,
+  requestedCount: number
+): Promise<number> {
+  const usage = getFirestore()
+    .collection("farmers")
+    .doc(uid)
+    .collection("imageUsage");
+  const since = Timestamp.fromMillis(Date.now() - IMAGE_WINDOW_MS);
+  const snap = await usage.where("at", ">", since).get();
+
+  let usedSoFar = 0;
+  for (const doc of snap.docs) {
+    const count = doc.data().count;
+    if (typeof count === "number") usedSoFar += count;
+  }
+
+  if (usedSoFar + requestedCount > MAX_IMAGES_PER_WINDOW) {
+    throw new HttpsError(
+      "resource-exhausted",
+      "Aaj ki image limit poori ho gayi. Thori dair baad dobara koshish karein."
+    );
+  }
+
+  await usage.add({ at: FieldValue.serverTimestamp(), count: requestedCount });
+  return MAX_IMAGES_PER_WINDOW - (usedSoFar + requestedCount);
+}
+
 interface Photo {
   base64: string;
   mimeType: string;
@@ -181,6 +234,7 @@ export const diagnoseCrop = onCall(
     memory: "512MiB",
   },
   async (request) => {
+    const uid = requireAuth(request);
     const data = (request.data ?? {}) as Record<string, unknown>;
     const language = data.language === "ur" ? "ur" : "en";
 
@@ -188,6 +242,11 @@ export const diagnoseCrop = onCall(
     if (photos.length === 0) {
       throw new HttpsError("invalid-argument", "No image was provided.");
     }
+
+    const imagesRemainingToday = await checkAndRecordImageQuota(
+      uid,
+      photos.length
+    );
 
     // What the farmer filled in on the Crop Doctor page — all optional.
     const crop = detail(data.crop ?? data.cropHint, 60);
@@ -281,6 +340,7 @@ export const diagnoseCrop = onCall(
       ...parsed,
       confidencePercent: percent,
       alternatives: parsed.alternatives.slice(0, 2),
+      imagesRemainingToday,
     };
   }
 );
@@ -486,6 +546,7 @@ export const askCassia = onCall(
     timeoutSeconds: 60,
   },
   async (request) => {
+    requireAuth(request);
     const data = (request.data ?? {}) as Record<string, unknown>;
     const languageName = data.language === "ur" ? "Urdu" : "English";
 

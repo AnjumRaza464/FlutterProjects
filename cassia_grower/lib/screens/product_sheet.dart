@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../config/app_config.dart';
@@ -19,7 +20,7 @@ import '../widgets/availability_pill.dart';
 import '../widgets/cassia_ui.dart';
 import '../widgets/not_available_badge.dart';
 import '../widgets/product_image.dart';
-import 'ask_cassia_screen.dart';
+import 'ai_assistant_screen.dart';
 
 /// Opens a variety's details in a sheet that slides up over the current
 /// page, as in the approved design.
@@ -28,6 +29,7 @@ Future<void> showProductSheet(
   Product product, {
   ProductRepository? repository,
   AskCassiaService? askService,
+  FirebaseAuth? aiAuth,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -40,6 +42,7 @@ Future<void> showProductSheet(
       product: product,
       repository: repository,
       askService: askService,
+      aiAuth: aiAuth,
     ),
   );
 }
@@ -58,6 +61,7 @@ class ProductSheet extends StatefulWidget {
     required this.product,
     this.repository,
     this.askService,
+    this.aiAuth,
   });
 
   final Product product;
@@ -68,6 +72,10 @@ class ProductSheet extends StatefulWidget {
   /// Answers "General crop guide (AI)". Replaceable in tests; defaults to
   /// the real Cloud Function client.
   final AskCassiaService? askService;
+
+  /// Passed to the AI Assistant screen opened by "Ask Cassia about this
+  /// seed". Replaceable in tests; defaults to `FirebaseAuth.instance`.
+  final FirebaseAuth? aiAuth;
 
   /// The most packs that can be added in one go.
   static const maxPacks = 99;
@@ -118,7 +126,11 @@ class _ProductSheetState extends State<ProductSheet> {
     Navigator.of(context)
       ..pop()
       ..push(MaterialPageRoute(
-        builder: (_) => AskCassiaScreen(product: p, initialQuestion: question),
+        builder: (_) => AiAssistantScreen(
+          product: p,
+          initialQuestion: question,
+          auth: widget.aiAuth,
+        ),
       ));
   }
 
@@ -160,6 +172,7 @@ class _ProductSheetState extends State<ProductSheet> {
       text = switch (e.kind) {
         AiFailureKind.notSetUp => s.notSetUpBody,
         AiFailureKind.offline => s.noConnectionBody,
+        AiFailureKind.notLoggedIn => s.aiSignInBody,
         AiFailureKind.other => s.somethingWentWrong,
       };
     } catch (_) {

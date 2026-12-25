@@ -8,6 +8,9 @@ enum AiFailureKind {
   /// The phone couldn't reach the server.
   offline,
 
+  /// The farmer isn't signed in; the AI Assistant requires a farmer account.
+  notLoggedIn,
+
   /// Anything else; the server may have said why.
   other,
 }
@@ -25,6 +28,8 @@ class AiFailure implements Exception {
       case 'unavailable':
       case 'deadline-exceeded':
         return const AiFailure(AiFailureKind.offline);
+      case 'unauthenticated':
+        return const AiFailure(AiFailureKind.notLoggedIn);
     }
     // A crash on the server arrives with just the code as its message
     // ("INTERNAL"), which is no use to a farmer.

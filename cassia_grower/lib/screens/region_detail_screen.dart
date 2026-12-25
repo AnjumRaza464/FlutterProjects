@@ -9,7 +9,7 @@ import '../theme/app_palette.dart';
 import '../widgets/ai_coming_soon.dart';
 import '../widgets/cassia_header.dart';
 import '../widgets/cassia_ui.dart';
-import 'ask_cassia_screen.dart';
+import 'ai_assistant_screen.dart';
 
 /// The Season Guide's area detail: for one [region] it shows what to sow this
 /// month, what comes next month, and the full crop calendar — each crop with
@@ -136,7 +136,7 @@ class RegionDetailScreen extends StatelessWidget {
         'sow now, how should I prepare, and which common problems should I '
         'watch for? Keep it practical.';
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => AskCassiaScreen(initialQuestion: question),
+      builder: (_) => AiAssistantScreen(initialQuestion: question),
     ));
   }
 }
