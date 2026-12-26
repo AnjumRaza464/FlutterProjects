@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:cassia_grower/data/local_store.dart';
 import 'package:cassia_grower/data/scan_history.dart';
+import 'package:cassia_grower/l10n/app_strings.dart';
 import 'package:cassia_grower/main.dart';
 import 'package:cassia_grower/models/chat_message.dart';
 import 'package:cassia_grower/models/crop_diagnosis.dart';
@@ -17,6 +18,7 @@ import 'package:cassia_grower/services/ask_cassia_service.dart';
 import 'package:cassia_grower/services/crop_doctor_service.dart';
 import 'package:cassia_grower/state/app_settings.dart';
 import 'package:cassia_grower/state/cart_controller.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
@@ -39,6 +41,7 @@ const _blight = CropDiagnosis(
   treatment: ['Remove affected leaves', 'Ask a dealer for a fungicide'],
   prevention: ['Water at the base of the plant'],
   summary: 'Brown spots point to early blight.',
+  imagesRemainingToday: 3,
 );
 
 const _notAvailable = Product(
@@ -86,7 +89,7 @@ class _FakeDoctor extends CropDoctorService {
   _FakeDoctor({this.answer = _blight, this.failure});
 
   final CropDiagnosis answer;
-  final AiFailure? failure;
+  AiFailure? failure;
 
   final List<_Request> requests = [];
   final List<int> galleryLimits = [];
@@ -332,6 +335,48 @@ void main() {
               'Target-like spots are typical of it.'),
           findsOneWidget);
       expect(find.text('💊 Treatment steps'), findsOneWidget);
+      expect(find.text('📷 Photos you can still send in 24 hours: 3'),
+          findsOneWidget);
+    });
+
+    testWidgets('"Try again" sends the same photo and note again',
+        (tester) async {
+      final doctor =
+          _FakeDoctor(failure: const AiFailure(AiFailureKind.offline));
+      final chat = _FakeChat();
+      await _open(tester, doctor: doctor, chat: chat);
+
+      await _tap(tester, '📷');
+      await _tap(tester, 'Take Photo');
+      await _ask(tester, 'tomato, flowering');
+      expect(find.text('No connection'), findsOneWidget);
+
+      doctor.failure = null;
+      await _tap(tester, 'Try again');
+
+      expect(doctor.requests, hasLength(2));
+      expect(doctor.requests.last, doctor.requests.first);
+      expect(chat.histories, isEmpty);
+      expect(find.text('No connection'), findsNothing);
+      expect(find.text('👁️ What I see'), findsOneWidget);
+    });
+
+    testWidgets('after a failed photo, "Try again" on a later question asks it',
+        (tester) async {
+      final doctor =
+          _FakeDoctor(failure: const AiFailure(AiFailureKind.offline));
+      final chat = _FakeChat()..failWith = const AiFailure(AiFailureKind.offline);
+      await _open(tester, doctor: doctor, chat: chat);
+
+      await _tap(tester, '📷');
+      await _tap(tester, 'Take Photo');
+      await tester.tap(find.byIcon(Icons.send));
+      await tester.pumpAndSettle();
+      await _ask(tester, 'When should I sow okra?');
+      await _tap(tester, 'Try again');
+
+      expect(doctor.requests, hasLength(1));
+      expect(chat.histories, hasLength(2));
     });
 
     testWidgets('a typed note goes with the photo', (tester) async {
@@ -395,24 +440,59 @@ void main() {
       expect(find.text('🎯 Most likely problem'), findsNothing);
     });
 
-    testWidgets('the daily quota message shows when it is reached',
+    for (final (language, title, body) in [
+      (AppLanguage.en, AppStrings.en.imageLimitTitle, AppStrings.en.imageLimitBody),
+      (AppLanguage.ur, AppStrings.ur.imageLimitTitle, AppStrings.ur.imageLimitBody),
+    ]) {
+      testWidgets('the photo limit is explained in ${language.label}',
+          (tester) async {
+        final doctor =
+            _FakeDoctor(failure: const AiFailure(AiFailureKind.imageLimit));
+        await _open(tester, doctor: doctor, language: language);
+
+        await _tap(tester, '📷');
+        await tester.tap(find.text('📷').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.send));
+        await tester.pumpAndSettle();
+
+        expect(find.text(title), findsOneWidget);
+        expect(find.text(body), findsOneWidget);
+      });
+    }
+
+    testWidgets('sending more photos than are left says how many are',
         (tester) async {
       final doctor = _FakeDoctor(
-        failure: const AiFailure(AiFailureKind.other,
-            serverMessage:
-                'Aaj ki image limit poori ho gayi. Thori dair baad dobara koshish karein.'),
-      );
+          failure: const AiFailure(AiFailureKind.imageLimit, imagesLeft: 1));
       await _open(tester, doctor: doctor);
 
       await _tap(tester, '📷');
-      await _tap(tester, 'Take Photo');
+      await _tap(tester, 'Choose from Gallery');
       await tester.tap(find.byIcon(Icons.send));
       await tester.pumpAndSettle();
 
-      expect(
-          find.text(
-              'Aaj ki image limit poori ho gayi. Thori dair baad dobara koshish karein.'),
+      expect(find.text('Photos you can still send in 24 hours: 1'),
           findsOneWidget);
+    });
+  });
+
+  group('AiFailure.fromFunctions', () {
+    test('tells the photo limit from other "too many requests" errors', () {
+      final limit = AiFailure.fromFunctions(FirebaseFunctionsException(
+        code: 'resource-exhausted',
+        message: 'You have reached the photo limit for 24 hours. [429]',
+        details: {'reason': 'image-limit', 'remaining': 1},
+      ));
+      expect(limit.kind, AiFailureKind.imageLimit);
+      expect(limit.imagesLeft, 1);
+
+      final busy = AiFailure.fromFunctions(FirebaseFunctionsException(
+        code: 'resource-exhausted',
+        message: 'Too many requests right now. [429]',
+      ));
+      expect(busy.kind, AiFailureKind.other);
+      expect(busy.serverMessage, 'Too many requests right now.');
     });
   });
 

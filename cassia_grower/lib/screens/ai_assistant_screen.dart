@@ -95,6 +95,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   bool _sending = false;
   AiFailure? _failure;
 
+  /// The photos and note of the diagnosis that just failed, so "Try again"
+  /// can send them again. Null when it was a chat reply that failed.
+  ({List<CropPhoto> photos, String note})? _failedDiagnosis;
+
   AppPalette get _c => context.colors;
   AppStrings get _s => context.s;
 
@@ -148,11 +152,20 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     }
   }
 
-  /// Asks for a reply to the conversation so far. Also used by "Try again".
+  /// Repeats whichever request just failed.
+  Future<void> _retry() {
+    final failed = _failedDiagnosis;
+    return failed == null
+        ? _requestReply()
+        : _requestDiagnosis(failed.photos, note: failed.note);
+  }
+
+  /// Asks for a reply to the conversation so far.
   Future<void> _requestReply() async {
     setState(() {
       _sending = true;
       _failure = null;
+      _failedDiagnosis = null;
     });
     _scrollToEnd();
     try {
@@ -179,6 +192,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     setState(() {
       _sending = true;
       _failure = null;
+      _failedDiagnosis = null;
     });
     _scrollToEnd();
 
@@ -201,6 +215,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     setState(() {
       _sending = false;
       _failure = failure;
+      if (failure != null) _failedDiagnosis = (photos: photos, note: note);
       if (result != null) {
         _entries.add(_Entry(
           ChatMessage.assistant(diagnosisPlainText(result, s)),
@@ -224,6 +239,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       _entries.clear();
       _staged.clear();
       _failure = null;
+      _failedDiagnosis = null;
     });
   }
 
@@ -646,6 +662,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   /// A diagnosis reply: signed the same way as a text reply, but its cards
   /// carry their own styling, so they aren't wrapped in a bubble box.
   Widget _cassiaDiagnosis(CropDiagnosis d) {
+    final imagesLeft = d.imagesRemainingToday;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(
@@ -653,6 +670,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         children: [
           _cassiaSignature(),
           DiagnosisCards(diagnosis: d, strings: _s),
+          if (imagesLeft != null)
+            Text(
+              '📷 ${_s.imagesLeft(imagesLeft)}',
+              style: TextStyle(color: _c.muted, fontSize: 13),
+            ),
         ],
       ),
     );
@@ -703,6 +725,13 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           _s.aiSignInTitle,
           _s.aiSignInBody
         ),
+      AiFailureKind.imageLimit => (
+          Icons.photo_library_outlined,
+          _s.imageLimitTitle,
+          failure.imagesLeft > 0
+              ? _s.imagesLeft(failure.imagesLeft)
+              : _s.imageLimitBody
+        ),
       AiFailureKind.other => (
           Icons.error_outline,
           _s.couldNotGetAnswer,
@@ -742,7 +771,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton.icon(
-                onPressed: _requestReply,
+                onPressed: _retry,
                 icon: const Icon(Icons.refresh, size: 18),
                 label: Text(_s.tryAgain),
               ),

@@ -173,7 +173,9 @@ class _ProductSheetState extends State<ProductSheet> {
         AiFailureKind.notSetUp => s.notSetUpBody,
         AiFailureKind.offline => s.noConnectionBody,
         AiFailureKind.notLoggedIn => s.aiSignInBody,
-        AiFailureKind.other => s.somethingWentWrong,
+        AiFailureKind.imageLimit ||
+        AiFailureKind.other =>
+          s.somethingWentWrong,
       };
     } catch (_) {
       text = s.somethingWentWrong;
