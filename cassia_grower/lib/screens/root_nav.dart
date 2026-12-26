@@ -8,15 +8,14 @@ import '../theme/app_colors.dart';
 import '../theme/app_palette.dart';
 import '../widgets/ai_coming_soon.dart';
 import '../widgets/cassia_header.dart';
-import 'ask_cassia_screen.dart';
+import 'ai_assistant_screen.dart';
 import 'cart_screen.dart';
-import 'crop_doctor_screen.dart';
 import 'home_screen.dart';
 import 'shop_screen.dart';
 
 /// The app shell, laid out as in the approved design: the white logo header
-/// on top, and a bottom bar with five tabs —
-/// Home · Shop · Doctor (raised, in the middle) · Ask · Order.
+/// on top, and a bottom bar with four tabs —
+/// Home · Shop · AI Assistant (raised, in the middle) · Order.
 ///
 /// Support and company details ("More") open from the Home screen's tiles.
 class RootNav extends StatefulWidget {
@@ -51,15 +50,15 @@ class _RootNavState extends State<RootNav> {
   final _trail = <int>[0];
 
   void _openTab(int i) {
-    // The AI tabs (2 Crop Doctor, 3 Ask Cassia) aren't live yet: show the
-    // "coming soon" sheet and stay on the current tab, rather than opening
-    // them. This one guard covers every tab entry point — the bottom bar,
-    // Home's quick actions, the promo banner, the help card and the footer.
-    if (AppConfig.aiComingSoon && (i == 2 || i == 3)) {
+    // The AI Assistant tab isn't live yet: show the "coming soon" sheet and
+    // stay on the current tab, rather than opening it. This one guard covers
+    // every tab entry point — the bottom bar, Home's quick actions, the
+    // promo banner, the help card and the footer.
+    if (AppConfig.aiComingSoon && i == 2) {
       showAiComingSoon(
         context,
-        emoji: i == 2 ? '🩺' : '💬',
-        title: i == 2 ? context.s.cropDoctor : context.s.askCassia,
+        emoji: '🤖',
+        title: context.s.navAiAssistant,
       );
       return;
     }
@@ -109,8 +108,7 @@ class _RootNavState extends State<RootNav> {
         cropRequest: _shopCrop,
         brandRequest: _shopBrand,
       ),
-      const CropDoctorScreen(embedded: true),
-      const AskCassiaScreen(embedded: true),
+      const AiAssistantScreen(embedded: true),
       CartScreen(embedded: true, onBrowse: () => _openTab(1)),
     ];
 
@@ -131,8 +129,8 @@ class _RootNavState extends State<RootNav> {
   }
 }
 
-/// The bottom bar: a rounded card with four tabs and, rising out of the
-/// middle, the round Crop Doctor button.
+/// The bottom bar: a rounded card with three tabs and, rising out of the
+/// middle, the round AI Assistant button.
 class _NavBar extends StatelessWidget {
   const _NavBar({
     required this.index,
@@ -188,9 +186,8 @@ class _NavBar extends StatelessWidget {
               children: [
                 _tab(context, 0, '🏠', s.navHome),
                 _tab(context, 1, '🌱', s.navShop),
-                _doctor(context, s.navDoctor),
-                _tab(context, 3, '💬', s.navAskAi),
-                _tab(context, 4, '🛒', s.navOrder, badge: cartCount),
+                _doctor(context, s.navAiAssistant),
+                _tab(context, 3, '🛒', s.navOrder, badge: cartCount),
               ],
             ),
           ),
@@ -298,7 +295,7 @@ class _NavBar extends StatelessWidget {
                         offset: Offset(0, 10)),
                   ],
                 ),
-                child: const Text('🩺', style: TextStyle(fontSize: 24)),
+                child: const Text('🤖', style: TextStyle(fontSize: 24)),
               ),
               const Spacer(),
               Text(

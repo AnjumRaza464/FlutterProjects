@@ -40,6 +40,10 @@ class CropDiagnosis {
   /// One short, farmer-friendly sentence.
   final String summary;
 
+  /// How many images the farmer can still send in the next 24 hours, after
+  /// this one. Null when the server didn't say (an older server build).
+  final int? imagesRemainingToday;
+
   const CropDiagnosis({
     required this.isPlant,
     this.cropGuess = '',
@@ -54,6 +58,7 @@ class CropDiagnosis {
     this.prevention = const [],
     this.needMore = '',
     this.summary = '',
+    this.imagesRemainingToday,
   });
 
   factory CropDiagnosis.fromMap(Map<String, dynamic> map) {
@@ -83,6 +88,9 @@ class CropDiagnosis {
       prevention: strList('prevention'),
       needMore: str('needMore'),
       summary: str('summary'),
+      imagesRemainingToday: map['imagesRemainingToday'] is num
+          ? (map['imagesRemainingToday'] as num).round()
+          : null,
     );
   }
 

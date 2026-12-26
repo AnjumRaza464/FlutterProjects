@@ -20,7 +20,7 @@ import '../widgets/product_image.dart';
 import '../widgets/weather_card.dart';
 import 'about_screen.dart';
 import 'account/farmer_auth_screen.dart';
-import 'ask_cassia_screen.dart';
+import 'ai_assistant_screen.dart';
 import 'find_dealer_screen.dart';
 import 'legal_sheet.dart';
 import 'more_screen.dart';
@@ -116,7 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => AskCassiaScreen(initialQuestion: question),
+      builder: (_) => AiAssistantScreen(initialQuestion: question),
     ));
   }
 

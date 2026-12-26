@@ -15,7 +15,7 @@ import 'package:cassia_grower/data/product_repository.dart';
 import 'package:cassia_grower/main.dart';
 import 'package:cassia_grower/models/chat_message.dart';
 import 'package:cassia_grower/models/product.dart';
-import 'package:cassia_grower/screens/ask_cassia_screen.dart';
+import 'package:cassia_grower/screens/ai_assistant_screen.dart';
 import 'package:cassia_grower/screens/product_sheet.dart';
 import 'package:cassia_grower/services/ai_failure.dart';
 import 'package:cassia_grower/services/ask_cassia_service.dart';
@@ -23,8 +23,15 @@ import 'package:cassia_grower/state/app_settings.dart';
 import 'package:cassia_grower/state/cart_controller.dart';
 import 'package:cassia_grower/state/favourites.dart';
 import 'package:cassia_grower/widgets/not_available_badge.dart';
+import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// A signed-in farmer, for tests of the AI Assistant chat it opens.
+MockFirebaseAuth _signedInFarmer() => MockFirebaseAuth(
+      signedIn: true,
+      mockUser: MockUser(uid: 'farmer-1', email: '923001234567@farmer.cassiaseed.app'),
+    );
 
 const _redo = Product(
   id: 'redo',
@@ -92,6 +99,7 @@ Future<_Catalog> _open(
   CartController? cart,
   FavouritesController? favourites,
   AskCassiaService? ai,
+  MockFirebaseAuth? aiAuth,
   AppLanguage language = AppLanguage.en,
 }) async {
   tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -111,7 +119,7 @@ Future<_Catalog> _open(
       body: Builder(
         builder: (context) => TextButton(
           onPressed: () => showProductSheet(context, product,
-              repository: catalog, askService: ai),
+              repository: catalog, askService: ai, aiAuth: aiAuth),
           child: const Text('open'),
         ),
       ),
@@ -441,7 +449,7 @@ void main() {
     testWidgets('opens the chat about the variety, with a first question',
         (tester) async {
       AppConfig.aiComingSoon = false;
-      await _open(tester, _soon);
+      await _open(tester, _soon, aiAuth: _signedInFarmer());
 
       await tester.tap(find.text('Ask Cassia about this seed'));
       // The sheet slides away and the chat slides in.
@@ -449,7 +457,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       final chat =
-          tester.widget<AskCassiaScreen>(find.byType(AskCassiaScreen));
+          tester.widget<AiAssistantScreen>(find.byType(AiAssistantScreen));
       expect(find.byType(ProductSheet), findsNothing);
       expect(chat.product?.id, 'soon');
       expect(
@@ -471,7 +479,7 @@ void main() {
 
       // The chat is not opened; a "coming soon" sheet shows instead.
       expect(find.textContaining('coming very soon'), findsOneWidget);
-      expect(find.byType(AskCassiaScreen), findsNothing);
+      expect(find.byType(AiAssistantScreen), findsNothing);
       expect(find.byType(ProductSheet), findsOneWidget);
       expect(ai.histories, isEmpty);
     });

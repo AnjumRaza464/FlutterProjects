@@ -75,10 +75,11 @@ app.
 
 ## Before launch (recommended hardening)
 
-Both functions currently accept unauthenticated calls (farmers aren't signed
-in). To stop abuse of your OpenAI budget, enable **Firebase App Check** and
-require it on the functions. Until then, `maxInstances: 10` caps the blast
-radius, and `askCassia` limits each request to the last 12 messages.
+Both functions already require a signed-in farmer (`requireAuth`), and
+`diagnoseCrop` enforces a rolling 24-hour image quota (4 images/farmer) via
+Firestore. To further stop abuse of your OpenAI budget, enable **Firebase App
+Check** and require it on the functions too. `maxInstances: 10` caps the
+blast radius, and `askCassia` limits each request to the last 12 messages.
 
 ## Local testing
 
